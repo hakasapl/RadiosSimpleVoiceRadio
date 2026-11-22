@@ -21,7 +21,7 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
      */
     @Override
     public void initialize(VoicechatApi api) {
-        RadiosSimpleVoiceRadio.LOGGER.info("Example voice chat plugin initialized!");
+        RadiosSimpleVoiceRadio.LOGGER.info("Radio's Simple Voice Radio Voicechat Plugin Initialized!");
     }
 
     /**
