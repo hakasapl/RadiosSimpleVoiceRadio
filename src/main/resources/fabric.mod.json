@@ -1,0 +1,33 @@
+{
+	"schemaVersion": 1,
+	"id": "radios-simple-voice-radio",
+	"version": "0.1.0",
+	"name": "RadiosSimpleVoiceRadio",
+	"description": "RadioIron's vision of a simple voice chat radio mod",
+	"authors": [
+		"hakasapl"
+	],
+	"contact": {
+		"sources": "https://github.com/hakasapl/RadiosSimpleVoiceRadio"
+	},
+	"license": "MIT",
+	"icon": "assets/RadiosSimpleVoiceRadio/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio"
+		],
+		"voicechat": [
+			"com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin"
+		]
+	},
+	"mixins": [
+		"radios-simple-voice-radio.mixins.json"
+	],
+	"depends": {
+		"fabricloader": "0.19.3",
+		"minecraft": "26.3",
+		"fabric-api": "*",
+		"voicechat_api": ">=2.6.0"
+	}
+}
