@@ -15,31 +15,20 @@ public class SavedRadioData extends SavedData {
     //
     // SINGLETON
     //
-    private static SavedRadioData INSTANCE;
-
     public static SavedRadioData getSingleton() {
-        if (INSTANCE == null) {
-            INSTANCE = new SavedRadioData();
-        }
-
-        return INSTANCE;
-    }
-
-    public static void updateServer() {
         var server = RadiosSimpleVoiceRadio.SERVER;
         if (server == null) {
             RadiosSimpleVoiceRadio.LOGGER.error("Unable to restore RSVR state!");
-            return;
+            return null;
         }
 
-        var savedState = server.getDataStorage().computeIfAbsent(TYPE);
-        getSingleton().setStations(savedState.getStations());
+        return server.getDataStorage().computeIfAbsent(TYPE);
     }
 
     //
     // INSTANCE VARS
     //
-    private List<RadioStation> stations;
+    private List<RadioStation> stations = new ArrayList<>();
 
     //
     // CODEC and TYPE
@@ -56,11 +45,12 @@ public class SavedRadioData extends SavedData {
             null);
 
     public SavedRadioData() {
-        this.stations = new ArrayList<>();
+        this.stations.clear();
     }
 
     public SavedRadioData(List<RadioStation> stations) {
-        this.stations = stations;
+        this.stations.clear();
+        this.stations.addAll(stations);
     }
 
     public List<RadioStation> getStations() {

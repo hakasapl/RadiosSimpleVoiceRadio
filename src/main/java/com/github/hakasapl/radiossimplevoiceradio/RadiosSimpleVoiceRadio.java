@@ -9,8 +9,6 @@ import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.github.hakasapl.radiossimplevoiceradio.state.SavedRadioData;
-
 public class RadiosSimpleVoiceRadio implements ModInitializer {
 
 	public static final String MOD_ID = "radios-simple-voice-radio";
@@ -27,7 +25,6 @@ public class RadiosSimpleVoiceRadio implements ModInitializer {
 			}
 
 			SERVER = server;
-			SavedRadioData.updateServer();
 		});
 
 		// Register Commands
