@@ -9,6 +9,7 @@ public class RadioStation {
     private String callsign;
     private String owner;
     private UUID ownerUUID;
+    private boolean isUp;
 
     public RadioStation(String callsign, String owner, UUID ownerUUID) {
         this.callsign = callsign;
@@ -48,6 +49,14 @@ public class RadioStation {
 
     public void setOwner(String newOwner) {
         owner = newOwner;
+    }
+
+    public boolean isUp() {
+        return isUp;
+    }
+
+    public void setUp(boolean newIsUp) {
+        isUp = newIsUp;
     }
 
     @Override

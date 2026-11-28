@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import com.github.hakasapl.radiossimplevoiceradio.state.SavedRadioData;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
+import com.github.hakasapl.radiossimplevoiceradio.util.Validation;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -19,6 +20,8 @@ public class Station {
     private static final LiteralArgumentBuilder<CommandSourceStack> CMD_STATION_LIST = Commands.literal("list");
     private static final LiteralArgumentBuilder<CommandSourceStack> CMD_STATION_ADD = Commands.literal("add");
     private static final LiteralArgumentBuilder<CommandSourceStack> CMD_STATION_DEL = Commands.literal("del");
+    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_STATION_UP = Commands.literal("up");
+    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_STATION_DOWN = Commands.literal("down");
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         // CMD: rsvr station list
@@ -45,6 +48,24 @@ public class Station {
                     return cmdStationDel(context.getSource(), callsign, ownerUUID);
                 }))));
         dispatcher.register(cmdStationDel);
+
+        // CMD: rsvr station up <callsign>
+        var cmdStationUp = Common.CMD_TOP.then(CMD_STATION.then(
+                CMD_STATION_UP.then(Commands.argument("callsign", StringArgumentType.string()).executes(context -> {
+                    final var callsign = StringArgumentType.getString(context, "callsign");
+                    final var ownerUUID = context.getSource().getPlayer().getUUID();
+                    return cmdStationUp(context.getSource(), callsign, ownerUUID);
+                }))));
+        dispatcher.register(cmdStationUp);
+
+        // CMD: rsvr station down <callsign>
+        var cmdStationDown = Common.CMD_TOP.then(CMD_STATION.then(
+                CMD_STATION_DOWN.then(Commands.argument("callsign", StringArgumentType.string()).executes(context -> {
+                    final var callsign = StringArgumentType.getString(context, "callsign");
+                    final var ownerUUID = context.getSource().getPlayer().getUUID();
+                    return cmdStationDown(context.getSource(), callsign, ownerUUID);
+                }))));
+        dispatcher.register(cmdStationDown);
     }
 
     public static int cmdStationList(CommandSourceStack source) {
@@ -64,6 +85,12 @@ public class Station {
     }
 
     public static int cmdStationAdd(CommandSourceStack source, String callsign, String owner, UUID ownerUUID) {
+        if (!Validation.validateCallsign(callsign)) {
+            source.sendFailure(
+                    Component.literal(String.format("Callsign must be 4 characters and all letters", callsign)));
+            return -1;
+        }
+
         final var newStation = new RadioStation(callsign, owner, ownerUUID);
         if (SavedRadioData.getSingleton().addStation(newStation)) {
             source.sendSuccess(() -> Component.literal(String.format("Added station %s", callsign)), false);
@@ -100,5 +127,13 @@ public class Station {
         source.sendFailure(
                 Component.literal(String.format("Unable to remove station %s", callsign)));
         return -1;
+    }
+
+    public static int cmdStationUp(CommandSourceStack source, String callsign, UUID ownerUUID) {
+        return Command.SINGLE_SUCCESS;
+    }
+
+    public static int cmdStationDown(CommandSourceStack source, String callsign, UUID ownerUUID) {
+        return Command.SINGLE_SUCCESS;
     }
 }
