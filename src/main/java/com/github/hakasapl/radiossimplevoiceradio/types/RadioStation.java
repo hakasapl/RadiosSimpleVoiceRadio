@@ -1,26 +1,32 @@
 package com.github.hakasapl.radiossimplevoiceradio.types;
 
+import java.util.ArrayList;
 import java.util.UUID;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import de.maxhenkel.voicechat.api.audiochannel.AudioChannel;
+import de.maxhenkel.voicechat.api.audiochannel.StaticAudioChannel;
 
 public class RadioStation {
     private String callsign;
     private String owner;
     private UUID ownerUUID;
     private boolean isUp;
+    private ArrayList<AudioChannel> channels;
 
     public RadioStation(String callsign, String owner, UUID ownerUUID) {
         this.callsign = callsign;
         this.owner = owner;
         this.ownerUUID = ownerUUID;
+        this.channels = new ArrayList<>();
     }
 
     public RadioStation(String callsign, String owner, String ownerUUID) {
         this.callsign = callsign;
         this.owner = owner;
         this.ownerUUID = UUID.fromString(ownerUUID);
+        this.channels = new ArrayList<>();
     }
 
     public String getCallsign() {
@@ -57,6 +63,35 @@ public class RadioStation {
 
     public void setUp(boolean newIsUp) {
         isUp = newIsUp;
+    }
+
+    public ArrayList<AudioChannel> getAudioChannels() {
+        return channels;
+    }
+
+    public boolean addAudioChannel(AudioChannel newChannel) {
+        if (newChannel instanceof StaticAudioChannel && getStaticChannel() != null) {
+            // 2 static audio channels are not allowed - 1 per station
+            return false;
+        }
+
+        return channels.add(newChannel);
+    }
+
+    public boolean delAudioChannel(AudioChannel oldChannel) {
+        return channels.remove(oldChannel);
+    }
+
+    public StaticAudioChannel getStaticChannel() {
+        for (final var c : getAudioChannels()) {
+            if (!(c instanceof StaticAudioChannel)) {
+                continue;
+            }
+
+            return (StaticAudioChannel) c;
+        }
+
+        return null;
     }
 
     @Override

@@ -1,10 +1,21 @@
 package com.github.hakasapl.radiossimplevoiceradio;
 
+import com.github.hakasapl.radiossimplevoiceradio.state.SavedRadioData;
+
 import de.maxhenkel.voicechat.api.VoicechatApi;
+import de.maxhenkel.voicechat.api.VoicechatClientApi;
 import de.maxhenkel.voicechat.api.VoicechatPlugin;
+import de.maxhenkel.voicechat.api.VoicechatServerApi;
+import de.maxhenkel.voicechat.api.events.ClientVoicechatInitializationEvent;
 import de.maxhenkel.voicechat.api.events.EventRegistration;
+import de.maxhenkel.voicechat.api.events.MicrophonePacketEvent;
+import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
 
 public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
+
+    public static VoicechatApi voicechatApi;
+    public static VoicechatServerApi voicechatServerApi;
+    public static VoicechatClientApi voicechatClientApi;
 
     /**
      * @return the unique ID for this voice chat plugin
@@ -21,6 +32,7 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
      */
     @Override
     public void initialize(VoicechatApi api) {
+        voicechatApi = api;
         RadiosSimpleVoiceRadio.LOGGER.info("Radio's Simple Voice Radio Voicechat Plugin Initialized!");
     }
 
@@ -31,7 +43,61 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
      */
     @Override
     public void registerEvents(EventRegistration registration) {
-        // TODO register your events
+        registration.registerEvent(VoicechatServerStartedEvent.class, this::onServerStarted);
+        registration.registerEvent(ClientVoicechatInitializationEvent.class, this::onClientStarted);
+        registration.registerEvent(MicrophonePacketEvent.class, this::onMicrophonePacket);
     }
 
+    private void onServerStarted(VoicechatServerStartedEvent event) {
+        voicechatServerApi = event.getVoicechat();
+    }
+
+    private void onClientStarted(ClientVoicechatInitializationEvent event) {
+        voicechatClientApi = event.getVoicechat();
+    }
+
+    /**
+     * For the purposes of this plugin, this event hook ensures microphone packets
+     * go to the relevant radio channels. If no station is up for the client the
+     * packet is coming from, this handler does nothing.
+     * 
+     * @param event
+     */
+    private void onMicrophonePacket(MicrophonePacketEvent event) {
+        // Required null checks
+        if (event == null || voicechatServerApi == null) {
+            return;
+        }
+
+        // Define connection and save state
+        final var savedRadioData = SavedRadioData.getSingleton();
+        final var senderConnection = event.getSenderConnection();
+        if (senderConnection == null || savedRadioData == null) {
+            return;
+        }
+
+        // Check if whispering
+        final var micPacket = event.getPacket();
+        if (micPacket.isWhispering()) {
+            // If whispering, we don't want to forward packets at all
+            // TODO whispers should go to people that are called-in only
+            return;
+        }
+
+        // Check if station is up
+        final var senderUUID = senderConnection.getPlayer().getUuid();
+        final var upStation = savedRadioData.getLiveStationByOwner(senderUUID);
+        if (upStation == null) {
+            // No station is up and broadcasting for this user
+            return;
+        }
+
+        // send packet to every channel for this radio
+        for (final var c : upStation.getAudioChannels()) {
+            c.send(micPacket);
+        }
+
+        // Restrict mic packets to the radio ONLY
+        event.cancel();
+    }
 }

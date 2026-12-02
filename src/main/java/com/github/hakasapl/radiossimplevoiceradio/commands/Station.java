@@ -2,6 +2,7 @@ package com.github.hakasapl.radiossimplevoiceradio.commands;
 
 import java.util.UUID;
 
+import com.github.hakasapl.radiossimplevoiceradio.state.Actions;
 import com.github.hakasapl.radiossimplevoiceradio.state.SavedRadioData;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 import com.github.hakasapl.radiossimplevoiceradio.util.Validation;
@@ -130,10 +131,30 @@ public class Station {
     }
 
     public static int cmdStationUp(CommandSourceStack source, String callsign, UUID ownerUUID) {
-        return Command.SINGLE_SUCCESS;
+        final var result = Actions.stationUp(callsign, ownerUUID);
+
+        if (result.getResult() == 0) {
+            // success
+            source.sendSuccess(() -> Component.literal(result.getMessage()), false);
+            return Command.SINGLE_SUCCESS;
+        } else {
+            source.sendFailure(
+                    Component.literal(result.getMessage()));
+            return -1;
+        }
     }
 
     public static int cmdStationDown(CommandSourceStack source, String callsign, UUID ownerUUID) {
-        return Command.SINGLE_SUCCESS;
+        final var result = Actions.stationDown(callsign, ownerUUID);
+
+        if (result.getResult() == 0) {
+            // success
+            source.sendSuccess(() -> Component.literal(result.getMessage()), false);
+            return Command.SINGLE_SUCCESS;
+        } else {
+            source.sendFailure(
+                    Component.literal(result.getMessage()));
+            return -1;
+        }
     }
 }
