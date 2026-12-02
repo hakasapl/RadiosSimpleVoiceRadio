@@ -5,6 +5,8 @@ import java.util.UUID;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import de.maxhenkel.voicechat.api.VoicechatConnection;
 import de.maxhenkel.voicechat.api.audiochannel.AudioChannel;
 import de.maxhenkel.voicechat.api.audiochannel.StaticAudioChannel;
 
@@ -14,12 +16,14 @@ public class RadioStation {
     private UUID ownerUUID;
     private boolean isUp;
     private ArrayList<AudioChannel> channels;
+    private ArrayList<VoicechatConnection> staticListeners;
 
     public RadioStation(String callsign, String owner, UUID ownerUUID) {
         this.callsign = callsign;
         this.owner = owner;
         this.ownerUUID = ownerUUID;
         this.channels = new ArrayList<>();
+        this.staticListeners = new ArrayList<>();
     }
 
     public RadioStation(String callsign, String owner, String ownerUUID) {
@@ -27,6 +31,7 @@ public class RadioStation {
         this.owner = owner;
         this.ownerUUID = UUID.fromString(ownerUUID);
         this.channels = new ArrayList<>();
+        this.staticListeners = new ArrayList<>();
     }
 
     public String getCallsign() {
@@ -79,7 +84,50 @@ public class RadioStation {
     }
 
     public boolean delAudioChannel(AudioChannel oldChannel) {
+        if (oldChannel instanceof StaticAudioChannel) {
+            // deleting the static audio channel, clear listeners too
+            staticListeners.clear();
+        }
+
         return channels.remove(oldChannel);
+    }
+
+    public ArrayList<VoicechatConnection> getStaticListeners() {
+        return staticListeners;
+    }
+
+    public boolean addStaticListener(VoicechatConnection newVc) {
+        final var staticAudioChannel = getStaticChannel();
+        if (staticAudioChannel == null) {
+            return false;
+        }
+
+        for (final var vc : getStaticListeners()) {
+            if (vc.getPlayer().equals(newVc.getPlayer())) {
+                // already exists
+                return false;
+            }
+        }
+
+        staticAudioChannel.addTarget(newVc);
+        return staticListeners.add(newVc);
+    }
+
+    public boolean delStaticListener(VoicechatConnection oldVc) {
+        final var staticAudioChannel = getStaticChannel();
+        if (staticAudioChannel == null) {
+            return false;
+        }
+
+        for (final var vc : getStaticListeners()) {
+            if (vc.getPlayer().equals(oldVc.getPlayer())) {
+                // found it
+                staticAudioChannel.removeTarget(vc);
+                return staticListeners.remove(vc);
+            }
+        }
+
+        return false;
     }
 
     public StaticAudioChannel getStaticChannel() {

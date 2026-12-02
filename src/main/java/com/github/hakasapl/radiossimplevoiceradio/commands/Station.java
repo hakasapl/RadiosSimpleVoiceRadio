@@ -3,7 +3,7 @@ package com.github.hakasapl.radiossimplevoiceradio.commands;
 import java.util.UUID;
 
 import com.github.hakasapl.radiossimplevoiceradio.state.Actions;
-import com.github.hakasapl.radiossimplevoiceradio.state.SavedRadioData;
+import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 import com.github.hakasapl.radiossimplevoiceradio.util.Validation;
 import com.mojang.brigadier.Command;
@@ -71,7 +71,7 @@ public class Station {
 
     public static int cmdStationList(CommandSourceStack source) {
         // Construct station list string
-        var stations = SavedRadioData.getSingleton().getStations();
+        var stations = PersistentState.getSingleton().getStations();
         String outList = String.format("There are %o radio stations\n", stations.size());
         for (var s : stations) {
             outList += String.format("%s (%s)\n", s.getCallsign(), s.getOwner());
@@ -93,7 +93,7 @@ public class Station {
         }
 
         final var newStation = new RadioStation(callsign, owner, ownerUUID);
-        if (SavedRadioData.getSingleton().addStation(newStation)) {
+        if (PersistentState.getSingleton().addStation(newStation)) {
             source.sendSuccess(() -> Component.literal(String.format("Added station %s", callsign)), false);
             return Command.SINGLE_SUCCESS;
         } else {
@@ -104,7 +104,7 @@ public class Station {
 
     public static int cmdStationDel(CommandSourceStack source, String callsign, UUID ownerUUID) {
         // get radio station
-        var srd = SavedRadioData.getSingleton();
+        var srd = PersistentState.getSingleton();
         var station = srd.getStation(callsign);
         if (station == null) {
             source.sendFailure(Component.literal(String.format("Station %s does not exist", callsign)));

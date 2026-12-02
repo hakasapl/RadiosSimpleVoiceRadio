@@ -12,11 +12,11 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 
-public class SavedRadioData extends SavedData {
+public class PersistentState extends SavedData {
     //
     // SINGLETON
     //
-    public static SavedRadioData getSingleton() {
+    public static PersistentState getSingleton() {
         var server = RadiosSimpleVoiceRadio.SERVER;
         if (server == null) {
             RadiosSimpleVoiceRadio.LOGGER.error("Unable to restore RSVR state!");
@@ -34,22 +34,22 @@ public class SavedRadioData extends SavedData {
     //
     // CODEC and TYPE
     //
-    private static final Codec<SavedRadioData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    private static final Codec<PersistentState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             // MAX 16 fields here
-            RadioStation.CODEC.listOf().fieldOf("stations").forGetter(SavedRadioData::getStations))
-            .apply(instance, SavedRadioData::new));
+            RadioStation.CODEC.listOf().fieldOf("stations").forGetter(PersistentState::getStations))
+            .apply(instance, PersistentState::new));
 
-    private static final SavedDataType<SavedRadioData> TYPE = new SavedDataType<>(
+    private static final SavedDataType<PersistentState> TYPE = new SavedDataType<>(
             RadiosSimpleVoiceRadio.id("radio-data"),
-            SavedRadioData::new,
+            PersistentState::new,
             CODEC,
             null);
 
-    public SavedRadioData() {
+    public PersistentState() {
         this.stations.clear();
     }
 
-    public SavedRadioData(List<RadioStation> stations) {
+    public PersistentState(List<RadioStation> stations) {
         this.stations.clear();
         this.stations.addAll(stations);
     }

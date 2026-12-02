@@ -6,6 +6,7 @@ import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicecha
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionState;
 import com.github.hakasapl.radiossimplevoiceradio.util.Permissions;
 
+import de.maxhenkel.voicechat.api.VoicechatConnection;
 import de.maxhenkel.voicechat.api.audiochannel.StaticAudioChannel;
 
 public class Actions {
@@ -32,26 +33,30 @@ public class Actions {
         }
 
         // get radiostation
-        final var saveState = SavedRadioData.getSingleton();
+        final var saveState = PersistentState.getSingleton();
         if (saveState == null) {
             return new ActionState(String.format("%s save state is null", logErrPrefix), 1)
                     .logMessage();
         }
-        final var station = SavedRadioData.getSingleton().getStation(callsign);
-        if (station == null) {
-            return new ActionState(String.format("%s station is null", logErrPrefix), 1)
-                    .logMessage();
-        }
+        final var station = PersistentState.getSingleton().getStation(callsign);
 
         //
         // Action Logic
         //
 
+        if (station == null) {
+            return new ActionState(String.format("Station %s does not exist", callsign), 1);
+        }
+
+        if (station.isUp()) {
+            return new ActionState("Station is already up",
+                    1);
+        }
+
         // validate permissions
         if (!Permissions.canOperateOnStation(station, callerUUID)) {
-            return new ActionState(String.format("%s you do not have permission to operate this station", logErrPrefix),
-                    1)
-                    .logMessage();
+            return new ActionState("You do not have permission to operate this station",
+                    1);
         }
 
         // Create static audio channel
@@ -89,26 +94,31 @@ public class Actions {
         }
 
         // get radiostation
-        final var saveState = SavedRadioData.getSingleton();
+        final var saveState = PersistentState.getSingleton();
         if (saveState == null) {
             return new ActionState(String.format("%s save state is null", logErrPrefix), 1)
                     .logMessage();
         }
-        final var station = SavedRadioData.getSingleton().getStation(callsign);
-        if (station == null) {
-            return new ActionState(String.format("%s station is null", logErrPrefix), 1)
-                    .logMessage();
-        }
+        final var station = PersistentState.getSingleton().getStation(callsign);
 
         //
         // Action Logic
         //
 
+        if (station == null) {
+            return new ActionState(String.format("Station %s does not exist", callsign), 1);
+        }
+
+        if (!station.isUp()) {
+            // station is already down
+            return new ActionState("Station is already down",
+                    1);
+        }
+
         // validate permissions
         if (!Permissions.canOperateOnStation(station, callerUUID)) {
-            return new ActionState(String.format("%s you do not have permission to operate this station", logErrPrefix),
-                    1)
-                    .logMessage();
+            return new ActionState("You do not have permission to operate this station",
+                    1);
         }
 
         // loop through channels
@@ -149,16 +159,12 @@ public class Actions {
         }
 
         // get radiostation
-        final var saveState = SavedRadioData.getSingleton();
+        final var saveState = PersistentState.getSingleton();
         if (saveState == null) {
             return new ActionState(String.format("%s save state is null", logErrPrefix), 1)
                     .logMessage();
         }
-        final var station = SavedRadioData.getSingleton().getStation(callsign);
-        if (station == null) {
-            return new ActionState(String.format("%s station is null", logErrPrefix), 1)
-                    .logMessage();
-        }
+        final var station = PersistentState.getSingleton().getStation(callsign);
 
         // get listener connection
         final var listenConn = serverAPI.getConnectionOf(callerUUID);
@@ -167,16 +173,23 @@ public class Actions {
         // Action Logic
         //
 
-        if (!station.isUp()) {
-            // station is down
-            return new ActionState(String.format("Station %s is down", logErrPrefix), 1)
-                    .logMessage();
+        if (station == null) {
+            return new ActionState(String.format("Station %s does not exist", callsign), 1);
         }
 
-        if (!StaticListeners.tuneInListener(listenConn, station)) {
-            return new ActionState(String.format("%s unknown error", logErrPrefix), 1)
-                    .logMessage();
+        if (isHostingStation(callerUUID)) {
+            // station is down
+            return new ActionState("You cannot tune into a station while hosting one", 1);
         }
+
+        if (!station.isUp()) {
+            // station is down
+            return new ActionState(String.format("Station %s is down", callsign), 1);
+        }
+
+        // tune out anything they are tuned into
+        tuneOutAllStations(listenConn);
+        station.addStaticListener(listenConn);
 
         return new ActionState(String.format("Tuned into station %s", callsign), 0);
     }
@@ -209,11 +222,42 @@ public class Actions {
         // Action Logic
         //
 
-        if (!StaticListeners.tuneOutListener(listenConn)) {
-            return new ActionState(String.format("%s unknown error", logErrPrefix), 1)
-                    .logMessage();
+        // tune out anything they are tuned into
+        if (tuneOutAllStations(listenConn)) {
+            return new ActionState("Tuned out successfully", 0);
+        } else {
+            return new ActionState("You are not tuned into anything", 1);
+        }
+    }
+
+    private static boolean tuneOutAllStations(VoicechatConnection listener) {
+        // get radiostation
+        final var saveState = PersistentState.getSingleton();
+        if (saveState == null) {
+            return false;
         }
 
-        return new ActionState("Tuned out successfully", 0);
+        boolean result = false;
+        for (final var s : saveState.getStations()) {
+            result |= s.delStaticListener(listener);
+        }
+
+        return result;
+    }
+
+    private static boolean isHostingStation(UUID owner) {
+        // get radiostation
+        final var saveState = PersistentState.getSingleton();
+        if (saveState == null) {
+            return false;
+        }
+
+        for (final var s : saveState.getStations()) {
+            if (s.getOwnerUUID() == owner) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

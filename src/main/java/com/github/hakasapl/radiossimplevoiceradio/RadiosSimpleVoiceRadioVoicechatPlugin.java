@@ -1,6 +1,6 @@
 package com.github.hakasapl.radiossimplevoiceradio;
 
-import com.github.hakasapl.radiossimplevoiceradio.state.SavedRadioData;
+import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 
 import de.maxhenkel.voicechat.api.VoicechatApi;
 import de.maxhenkel.voicechat.api.VoicechatClientApi;
@@ -70,7 +70,7 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
         }
 
         // Define connection and save state
-        final var savedRadioData = SavedRadioData.getSingleton();
+        final var savedRadioData = PersistentState.getSingleton();
         final var senderConnection = event.getSenderConnection();
         if (senderConnection == null || savedRadioData == null) {
             return;
