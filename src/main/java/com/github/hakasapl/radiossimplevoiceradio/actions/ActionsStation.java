@@ -12,6 +12,11 @@ import com.github.hakasapl.radiossimplevoiceradio.util.Permissions;
 import com.github.hakasapl.radiossimplevoiceradio.util.Validation;
 
 public class ActionsStation {
+    /**
+     * Lists all stations in the persistent state
+     * 
+     * @return String of stations to output (one for each line)
+     */
     public static ActionState stationList() {
         //
         // Get Required Objects
@@ -41,6 +46,14 @@ public class ActionsStation {
         return new ActionState(outList, 0);
     }
 
+    /**
+     * Adds a station to the persistent state
+     * 
+     * @param callsign   Callsign of station to add
+     * @param owner      Username who requested this action
+     * @param callerUUID UUID who requested this action
+     * @return ActionState about success
+     */
     public static ActionState stationAdd(String callsign, String owner, UUID callerUUID) {
         //
         // Get Required Objects
@@ -71,6 +84,13 @@ public class ActionsStation {
         }
     }
 
+    /**
+     * Deletes a station from the persistent state
+     * 
+     * @param callsign   Callsign of station to delete
+     * @param callerUUID UUID who requested this action
+     * @return ActionState about success
+     */
     public static ActionState stationDel(String callsign, UUID callerUUID) {
         //
         // Get Required Objects

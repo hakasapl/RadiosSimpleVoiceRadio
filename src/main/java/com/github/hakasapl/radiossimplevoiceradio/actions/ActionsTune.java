@@ -103,6 +103,12 @@ public class ActionsTune {
         }
     }
 
+    /**
+     * Helper that tunes out a voicechat client from all stations
+     * 
+     * @param listener Client to tune out
+     * @return true if client was tuned out of anything
+     */
     private static boolean tuneOutAllStations(VoicechatConnection listener) {
         // get radiostation
         final var saveState = PersistentState.getSingleton();
@@ -118,6 +124,12 @@ public class ActionsTune {
         return result;
     }
 
+    /**
+     * Helper that checks if a certain UUID is hosting any station
+     * 
+     * @param owner UUID of owner
+     * @return true if owner is hosting any radio station, false otherwise
+     */
     private static boolean isHostingStation(UUID owner) {
         // get radiostation
         final var saveState = PersistentState.getSingleton();
