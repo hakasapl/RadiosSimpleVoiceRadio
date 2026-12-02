@@ -46,6 +46,9 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
         registration.registerEvent(VoicechatServerStartedEvent.class, this::onServerStarted);
         registration.registerEvent(ClientVoicechatInitializationEvent.class, this::onClientStarted);
         registration.registerEvent(MicrophonePacketEvent.class, this::onMicrophonePacket);
+        // TODO event for player disconnect to clean up listeners
+        // TODO event for joining groups to prevent it for hosts
+        // TODO event for setting volume group for radio
     }
 
     private void onServerStarted(VoicechatServerStartedEvent event) {
