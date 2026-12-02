@@ -1,5 +1,9 @@
 package com.github.hakasapl.radiossimplevoiceradio.types;
 
+import com.mojang.brigadier.Command;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.chat.Component;
+
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 
 public class ActionState {
@@ -40,5 +44,16 @@ public class ActionState {
         }
 
         return this;
+    }
+
+    public int printToConsole(CommandSourceStack source) {
+        if (getResult() == 0) {
+            // success
+            source.sendSuccess(() -> Component.literal(getMessage()), false);
+            return Command.SINGLE_SUCCESS;
+        } else {
+            source.sendFailure(Component.literal(getMessage()));
+            return -1;
+        }
     }
 }

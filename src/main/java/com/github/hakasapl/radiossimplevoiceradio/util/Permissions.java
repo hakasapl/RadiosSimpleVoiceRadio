@@ -6,6 +6,7 @@ import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 
 public class Permissions {
     public static boolean canOperateOnStation(RadioStation station, UUID callerUUID) {
+        // TODO flesh this out to include OPs
         if (station == null) {
             return false;
         }

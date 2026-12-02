@@ -29,8 +29,8 @@ public class RadiosSimpleVoiceRadio implements ModInitializer {
 
 		// Register Commands
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
-			com.github.hakasapl.radiossimplevoiceradio.commands.Station.registerCommands(dispatcher);
-			com.github.hakasapl.radiossimplevoiceradio.commands.Tune.registerCommands(dispatcher);
+			com.github.hakasapl.radiossimplevoiceradio.cli.CLIStation.registerCommands(dispatcher);
+			com.github.hakasapl.radiossimplevoiceradio.cli.CLITune.registerCommands(dispatcher);
 		});
 
 		LOGGER.info("Radio's Simple Voice Radio mod initialized!");
