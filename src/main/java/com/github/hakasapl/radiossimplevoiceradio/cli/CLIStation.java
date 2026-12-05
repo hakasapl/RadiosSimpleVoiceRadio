@@ -47,8 +47,8 @@ public class CLIStation {
         var cmdStationUp = CLICommon.CMD_TOP.then(CMD_STATION.then(
                 CMD_STATION_UP.then(Commands.argument("callsign", StringArgumentType.string()).executes(context -> {
                     final var callsign = StringArgumentType.getString(context, "callsign");
-                    final var ownerUUID = context.getSource().getPlayer().getUUID();
-                    return ActionsStation.stationUp(callsign, ownerUUID).printToConsole(context.getSource());
+                    final var owner = context.getSource().getPlayer();
+                    return ActionsStation.stationUp(callsign, owner).printToConsole(context.getSource());
                 }))));
         dispatcher.register(cmdStationUp);
 

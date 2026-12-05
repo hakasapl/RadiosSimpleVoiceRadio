@@ -10,6 +10,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import de.maxhenkel.voicechat.api.VoicechatConnection;
 import de.maxhenkel.voicechat.api.audiochannel.AudioChannel;
 import de.maxhenkel.voicechat.api.audiochannel.StaticAudioChannel;
+import net.minecraft.server.level.ServerPlayer;
 
 public class RadioStation {
     // STATIC VARS (they do not change across sessions)
@@ -18,6 +19,7 @@ public class RadioStation {
     private UUID ownerUUID;
 
     // DYNAMIC VARS (they are reset and change on every session)
+    private ServerPlayer host;
     private boolean isUp;
     private ArrayList<AudioChannel> channels;
     private ArrayList<VoicechatConnection> staticListeners;
@@ -26,6 +28,7 @@ public class RadioStation {
         this.callsign = callsign;
         this.owner = owner;
         this.ownerUUID = ownerUUID;
+        this.host = null;
         this.isUp = false;
         this.channels = new ArrayList<>();
         this.staticListeners = new ArrayList<>();
@@ -35,6 +38,7 @@ public class RadioStation {
         this.callsign = callsign;
         this.owner = owner;
         this.ownerUUID = UUID.fromString(ownerUUID);
+        this.host = null;
         this.isUp = false;
         this.channels = new ArrayList<>();
         this.staticListeners = new ArrayList<>();
@@ -68,6 +72,10 @@ public class RadioStation {
         owner = newOwner;
     }
 
+    public ServerPlayer getHost() {
+        return host;
+    }
+
     public boolean isUp() {
         return isUp;
     }
@@ -76,7 +84,7 @@ public class RadioStation {
         isUp = newIsUp;
     }
 
-    public boolean setDown() {
+    public boolean bringDown() {
         if (!isUp()) {
             // already down
             return false;
@@ -86,11 +94,13 @@ public class RadioStation {
             delAudioChannel(c);
         }
 
+        this.host = null;
+
         setUp(false);
         return true;
     }
 
-    public boolean setUp() {
+    public boolean bringUp(ServerPlayer host) {
         if (isUp()) {
             return false;
         }
@@ -99,6 +109,8 @@ public class RadioStation {
         if (serverAPI == null) {
             return false;
         }
+
+        this.host = host;
 
         final var channelUUID = UUID.randomUUID();
         final var channel = serverAPI.createStaticAudioChannel(channelUUID);

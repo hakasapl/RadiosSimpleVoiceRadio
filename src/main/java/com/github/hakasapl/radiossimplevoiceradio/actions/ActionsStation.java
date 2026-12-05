@@ -9,6 +9,8 @@ import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 import com.github.hakasapl.radiossimplevoiceradio.util.Permissions;
 import com.github.hakasapl.radiossimplevoiceradio.util.Validation;
 
+import net.minecraft.server.level.ServerPlayer;
+
 public class ActionsStation {
     /**
      * Lists all stations in the persistent state
@@ -133,13 +135,13 @@ public class ActionsStation {
      * @param callerUUID UUID who requested this action
      * @return ActionState about success
      */
-    public static ActionState stationUp(String callsign, UUID callerUUID) {
+    public static ActionState stationUp(String callsign, ServerPlayer host) {
         //
         // Get Required Objects
         //
 
         final var logErrPrefix = String.format("Unable to bring station %s up with host %s:", callsign,
-                callerUUID.toString());
+                host.getUUID().toString());
 
         // get SVC server API
         final var serverAPI = RadiosSimpleVoiceRadioVoicechatPlugin.voicechatServerApi;
@@ -170,13 +172,13 @@ public class ActionsStation {
         }
 
         // validate permissions
-        if (!Permissions.canOperateOnStation(station, callerUUID)) {
+        if (!Permissions.canOperateOnStation(station, host.getUUID())) {
             return new ActionState("You do not have permission to operate this station",
                     1);
         }
 
         // Create static audio channel
-        station.setUp();
+        station.bringUp(host);
 
         return new ActionState(String.format("Station %s is up", callsign), 0);
     }
@@ -231,7 +233,7 @@ public class ActionsStation {
                     1);
         }
 
-        station.setDown();
+        station.bringDown();
 
         return new ActionState(String.format("Station %s is down", callsign), 0);
     }

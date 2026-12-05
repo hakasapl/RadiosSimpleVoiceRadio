@@ -148,7 +148,7 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
             if (s.getOwnerUUID() == event.getPlayerUuid()) {
                 // the disconnected player owns this channel
                 // set it down
-                s.setDown();
+                s.bringDown();
                 continue;
             }
 
