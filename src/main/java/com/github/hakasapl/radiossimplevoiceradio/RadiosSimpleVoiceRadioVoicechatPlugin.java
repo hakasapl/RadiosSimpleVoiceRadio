@@ -9,6 +9,7 @@ import de.maxhenkel.voicechat.api.VoicechatServerApi;
 import de.maxhenkel.voicechat.api.events.ClientVoicechatInitializationEvent;
 import de.maxhenkel.voicechat.api.events.EventRegistration;
 import de.maxhenkel.voicechat.api.events.MicrophonePacketEvent;
+import de.maxhenkel.voicechat.api.events.PlayerDisconnectedEvent;
 import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
 
 public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
@@ -46,6 +47,7 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
         registration.registerEvent(VoicechatServerStartedEvent.class, this::onServerStarted);
         registration.registerEvent(ClientVoicechatInitializationEvent.class, this::onClientStarted);
         registration.registerEvent(MicrophonePacketEvent.class, this::onMicrophonePacket);
+        registration.registerEvent(PlayerDisconnectedEvent.class, this::onPlayerDisconnected);
         // TODO event for player disconnect to clean up listeners
         // TODO event for joining groups to prevent it for hosts
         // TODO event for setting volume group for radio
@@ -102,5 +104,33 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
 
         // Restrict mic packets to the radio ONLY
         event.cancel();
+    }
+
+    private void onPlayerDisconnected(PlayerDisconnectedEvent event) {
+        final var savedRadioData = PersistentState.getSingleton();
+        if (savedRadioData == null) {
+            return;
+        }
+
+        final var disconUUID = event.getPlayerUuid();
+        if (disconUUID == null) {
+            return;
+        }
+
+        for (final var s : savedRadioData.getStations()) {
+            if (!s.isUp()) {
+                // if station isn't up, nothing to do
+                continue;
+            }
+
+            if (s.getOwnerUUID() == event.getPlayerUuid()) {
+                // the disconnected player owns this channel
+                // set it down
+                s.setDown();
+                continue;
+            }
+
+            s.delStaticListenerByUUID(event.getPlayerUuid());
+        }
     }
 }

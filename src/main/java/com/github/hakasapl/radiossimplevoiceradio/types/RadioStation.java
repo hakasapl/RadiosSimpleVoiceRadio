@@ -11,9 +11,12 @@ import de.maxhenkel.voicechat.api.audiochannel.AudioChannel;
 import de.maxhenkel.voicechat.api.audiochannel.StaticAudioChannel;
 
 public class RadioStation {
+    // STATIC VARS (they do not change across sessions)
     private String callsign;
     private String owner;
     private UUID ownerUUID;
+
+    // DYNAMIC VARS (they are reset and change on every session)
     private boolean isUp;
     private ArrayList<AudioChannel> channels;
     private ArrayList<VoicechatConnection> staticListeners;
@@ -66,6 +69,20 @@ public class RadioStation {
         return isUp;
     }
 
+    public boolean setDown() {
+        boolean result = false;
+        for (final var c : getAudioChannels()) {
+            result |= delAudioChannel(c);
+        }
+
+        if (isUp()) {
+            result = true;
+            setUp(false);
+        }
+
+        return result;
+    }
+
     public void setUp(boolean newIsUp) {
         isUp = newIsUp;
     }
@@ -86,8 +103,11 @@ public class RadioStation {
     public boolean delAudioChannel(AudioChannel oldChannel) {
         if (oldChannel instanceof StaticAudioChannel) {
             // deleting the static audio channel, clear listeners too
+            ((StaticAudioChannel) oldChannel).clearTargets();
             staticListeners.clear();
         }
+
+        oldChannel.flush();
 
         return channels.remove(oldChannel);
     }
@@ -121,6 +141,23 @@ public class RadioStation {
 
         for (final var vc : getStaticListeners()) {
             if (vc.getPlayer().equals(oldVc.getPlayer())) {
+                // found it
+                staticAudioChannel.removeTarget(vc);
+                return staticListeners.remove(vc);
+            }
+        }
+
+        return false;
+    }
+
+    public boolean delStaticListenerByUUID(UUID playerUUID) {
+        final var staticAudioChannel = getStaticChannel();
+        if (staticAudioChannel == null) {
+            return false;
+        }
+
+        for (final var vc : getStaticListeners()) {
+            if (vc.getPlayer().getUuid().equals(playerUUID)) {
                 // found it
                 staticAudioChannel.removeTarget(vc);
                 return staticListeners.remove(vc);

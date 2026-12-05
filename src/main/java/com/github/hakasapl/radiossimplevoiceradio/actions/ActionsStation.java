@@ -2,8 +2,6 @@ package com.github.hakasapl.radiossimplevoiceradio.actions;
 
 import java.util.UUID;
 
-import de.maxhenkel.voicechat.api.audiochannel.StaticAudioChannel;
-
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin;
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionState;
@@ -239,17 +237,7 @@ public class ActionsStation {
                     1);
         }
 
-        // loop through channels
-        for (var c : station.getAudioChannels()) {
-            if (c instanceof StaticAudioChannel) {
-                // if static channel, remove all
-                ((StaticAudioChannel) c).clearTargets();
-            }
-            c.flush();
-            station.delAudioChannel(c);
-        }
-
-        station.setUp(false);
+        station.setDown();
 
         return new ActionState(String.format("Station %s is down", callsign), 0);
     }
