@@ -3,6 +3,7 @@ package com.github.hakasapl.radiossimplevoiceradio.util;
 import java.util.UUID;
 
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
+import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 
 public class StationUtil {
     /**
@@ -25,5 +26,26 @@ public class StationUtil {
         }
 
         return false;
+    }
+
+    /**
+     * Gets the tuned in radio of the current player, or null
+     * 
+     * @param player player to check
+     * @return RadioStation that the player is tuned into, or null
+     */
+    public static RadioStation getTunedInStation(UUID player) {
+        final var savedState = PersistentState.getSingleton();
+        if (savedState == null) {
+            return null;
+        }
+
+        for (var s : savedState.getStations()) {
+            if (s.isStaticListener(player)) {
+                return s;
+            }
+        }
+
+        return null;
     }
 }

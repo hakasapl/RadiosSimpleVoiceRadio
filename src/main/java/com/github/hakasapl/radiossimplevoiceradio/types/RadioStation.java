@@ -173,6 +173,30 @@ public class RadioStation {
         return false;
     }
 
+    public boolean isStaticListener(VoicechatConnection vc) {
+        if (vc == null || vc.getPlayer() == null) {
+            return false;
+        }
+
+        return isStaticListener(vc.getPlayer().getUuid());
+    }
+
+    public boolean isStaticListener(UUID listenerUUID) {
+        if (!isUp()) {
+            return false;
+        }
+
+        final var listeners = getStaticListeners();
+        for (var l : listeners) {
+            final var checkUUID = l.getPlayer().getUuid();
+            if (listenerUUID.equals(checkUUID)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public boolean delStaticListenerByUUID(UUID playerUUID) {
         final var staticAudioChannel = getStaticChannel();
         if (staticAudioChannel == null) {
