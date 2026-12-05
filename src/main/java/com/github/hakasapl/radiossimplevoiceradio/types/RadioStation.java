@@ -3,6 +3,7 @@ package com.github.hakasapl.radiossimplevoiceradio.types;
 import java.util.ArrayList;
 import java.util.UUID;
 
+import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
@@ -25,6 +26,7 @@ public class RadioStation {
         this.callsign = callsign;
         this.owner = owner;
         this.ownerUUID = ownerUUID;
+        this.isUp = false;
         this.channels = new ArrayList<>();
         this.staticListeners = new ArrayList<>();
     }
@@ -33,6 +35,7 @@ public class RadioStation {
         this.callsign = callsign;
         this.owner = owner;
         this.ownerUUID = UUID.fromString(ownerUUID);
+        this.isUp = false;
         this.channels = new ArrayList<>();
         this.staticListeners = new ArrayList<>();
     }
@@ -69,22 +72,42 @@ public class RadioStation {
         return isUp;
     }
 
-    public boolean setDown() {
-        boolean result = false;
-        for (final var c : getAudioChannels()) {
-            result |= delAudioChannel(c);
-        }
-
-        if (isUp()) {
-            result = true;
-            setUp(false);
-        }
-
-        return result;
+    private void setUp(boolean newIsUp) {
+        isUp = newIsUp;
     }
 
-    public void setUp(boolean newIsUp) {
-        isUp = newIsUp;
+    public boolean setDown() {
+        if (!isUp()) {
+            // already down
+            return false;
+        }
+
+        for (final var c : getAudioChannels()) {
+            delAudioChannel(c);
+        }
+
+        setUp(false);
+        return true;
+    }
+
+    public boolean setUp() {
+        if (isUp()) {
+            return false;
+        }
+
+        final var serverAPI = RadiosSimpleVoiceRadioVoicechatPlugin.voicechatServerApi;
+        if (serverAPI == null) {
+            return false;
+        }
+
+        final var channelUUID = UUID.randomUUID();
+        final var channel = serverAPI.createStaticAudioChannel(channelUUID);
+        channel.setBypassGroupIsolation(true);
+        channel.setCategory(RadiosSimpleVoiceRadioVoicechatPlugin.RADIO_STATIC_CATEGORY);
+        addAudioChannel(channel);
+
+        setUp(true);
+        return true;
     }
 
     public ArrayList<AudioChannel> getAudioChannels() {
@@ -101,9 +124,9 @@ public class RadioStation {
     }
 
     public boolean delAudioChannel(AudioChannel oldChannel) {
-        if (oldChannel instanceof StaticAudioChannel) {
+        if (oldChannel instanceof StaticAudioChannel statChannel) {
             // deleting the static audio channel, clear listeners too
-            ((StaticAudioChannel) oldChannel).clearTargets();
+            statChannel.clearTargets();
             staticListeners.clear();
         }
 

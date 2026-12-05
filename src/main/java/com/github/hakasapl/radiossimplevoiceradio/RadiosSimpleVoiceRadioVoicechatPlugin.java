@@ -1,22 +1,31 @@
 package com.github.hakasapl.radiossimplevoiceradio;
 
-import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
-
+import de.maxhenkel.voicechat.api.ServerPlayer;
 import de.maxhenkel.voicechat.api.VoicechatApi;
 import de.maxhenkel.voicechat.api.VoicechatClientApi;
 import de.maxhenkel.voicechat.api.VoicechatPlugin;
 import de.maxhenkel.voicechat.api.VoicechatServerApi;
+import de.maxhenkel.voicechat.api.VolumeCategory;
 import de.maxhenkel.voicechat.api.events.ClientVoicechatInitializationEvent;
+import de.maxhenkel.voicechat.api.events.CreateGroupEvent;
 import de.maxhenkel.voicechat.api.events.EventRegistration;
+import de.maxhenkel.voicechat.api.events.JoinGroupEvent;
 import de.maxhenkel.voicechat.api.events.MicrophonePacketEvent;
 import de.maxhenkel.voicechat.api.events.PlayerDisconnectedEvent;
 import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
+import net.minecraft.network.chat.Component;
+
+import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
+import com.github.hakasapl.radiossimplevoiceradio.util.StationUtil;
 
 public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
 
     public static VoicechatApi voicechatApi;
     public static VoicechatServerApi voicechatServerApi;
     public static VoicechatClientApi voicechatClientApi;
+
+    public static String RADIO_STATIC_CATEGORY = "rsvr_radio_static";
+    public static String RADIO_DISC_CATEGORY = "rsvr_radio_disc";
 
     /**
      * @return the unique ID for this voice chat plugin
@@ -48,13 +57,26 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
         registration.registerEvent(ClientVoicechatInitializationEvent.class, this::onClientStarted);
         registration.registerEvent(MicrophonePacketEvent.class, this::onMicrophonePacket);
         registration.registerEvent(PlayerDisconnectedEvent.class, this::onPlayerDisconnected);
-        // TODO event for player disconnect to clean up listeners
-        // TODO event for joining groups to prevent it for hosts
-        // TODO event for setting volume group for radio
+        registration.registerEvent(JoinGroupEvent.class, this::onJoinGroup);
+        registration.registerEvent(CreateGroupEvent.class, this::onCreateGroup);
     }
 
     private void onServerStarted(VoicechatServerStartedEvent event) {
         voicechatServerApi = event.getVoicechat();
+
+        VolumeCategory radioStaticCat = voicechatServerApi.volumeCategoryBuilder()
+                .setId(RADIO_STATIC_CATEGORY)
+                .setName("Radio Station Global Volume")
+                .setDescription("The volume of directly tuned-in radio stations")
+                .build();
+        voicechatServerApi.registerVolumeCategory(radioStaticCat);
+
+        VolumeCategory radioDiscCat = voicechatServerApi.volumeCategoryBuilder()
+                .setId(RADIO_DISC_CATEGORY)
+                .setName("Radio Station Music Disc Volume")
+                .setDescription("The volume of music disc tuned radio stations")
+                .build();
+        voicechatServerApi.registerVolumeCategory(radioDiscCat);
     }
 
     private void onClientStarted(ClientVoicechatInitializationEvent event) {
@@ -131,6 +153,35 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
             }
 
             s.delStaticListenerByUUID(event.getPlayerUuid());
+        }
+    }
+
+    private void onJoinGroup(JoinGroupEvent event) {
+        if (event.getConnection() == null || event.getConnection().getPlayer() == null) {
+            return;
+        }
+
+        denyGroupIfHosting(event.getConnection().getPlayer(), event::cancel);
+    }
+
+    private void onCreateGroup(CreateGroupEvent event) {
+        if (event.getConnection() == null || event.getConnection().getPlayer() == null) {
+            return;
+        }
+
+        denyGroupIfHosting(event.getConnection().getPlayer(), event::cancel);
+    }
+
+    private void denyGroupIfHosting(ServerPlayer player, Runnable deny) {
+        if (!StationUtil.isHostingStation(player.getUuid())) {
+            return;
+        }
+
+        deny.run();
+
+        if (player.getPlayer() instanceof net.minecraft.server.level.ServerPlayer mcPlayer) {
+            mcPlayer.sendSystemMessage(
+                    Component.literal("You cannot join a group while hosting a radio station."));
         }
     }
 }

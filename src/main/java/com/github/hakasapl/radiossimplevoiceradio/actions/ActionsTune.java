@@ -5,6 +5,7 @@ import java.util.UUID;
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin;
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionState;
+import com.github.hakasapl.radiossimplevoiceradio.util.StationUtil;
 
 import de.maxhenkel.voicechat.api.VoicechatConnection;
 
@@ -50,7 +51,7 @@ public class ActionsTune {
             return new ActionState(String.format("Station %s does not exist", callsign), 1);
         }
 
-        if (isHostingStation(callerUUID)) {
+        if (StationUtil.isHostingStation(callerUUID)) {
             // station is down
             return new ActionState("You cannot tune into a station while hosting one", 1);
         }
@@ -122,27 +123,5 @@ public class ActionsTune {
         }
 
         return result;
-    }
-
-    /**
-     * Helper that checks if a certain UUID is hosting any station
-     * 
-     * @param owner UUID of owner
-     * @return true if owner is hosting any radio station, false otherwise
-     */
-    private static boolean isHostingStation(UUID owner) {
-        // get radiostation
-        final var saveState = PersistentState.getSingleton();
-        if (saveState == null) {
-            return false;
-        }
-
-        for (final var s : saveState.getStations()) {
-            if (s.getOwnerUUID() == owner) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

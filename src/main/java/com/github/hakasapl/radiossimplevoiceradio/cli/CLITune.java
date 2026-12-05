@@ -22,7 +22,7 @@ public class CLITune {
                 })));
         dispatcher.register(cmdTuneIn);
 
-        // CMD: rsvr tuneout <callsign>
+        // CMD: rsvr tuneout
         var cmdTuneOut = CLICommon.CMD_TOP
                 .then(CMD_TUNEOUT.executes(context -> {
                     final var ownerUUID = context.getSource().getPlayer().getUUID();

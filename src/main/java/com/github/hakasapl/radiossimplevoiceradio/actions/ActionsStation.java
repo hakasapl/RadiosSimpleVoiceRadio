@@ -176,13 +176,7 @@ public class ActionsStation {
         }
 
         // Create static audio channel
-        // TODO do we need to ensure this is unique?
-        final var channelUUID = UUID.randomUUID();
-        final var channel = serverAPI.createStaticAudioChannel(channelUUID);
-        channel.setBypassGroupIsolation(true);
-        station.addAudioChannel(channel);
-
-        station.setUp(true);
+        station.setUp();
 
         return new ActionState(String.format("Station %s is up", callsign), 0);
     }
