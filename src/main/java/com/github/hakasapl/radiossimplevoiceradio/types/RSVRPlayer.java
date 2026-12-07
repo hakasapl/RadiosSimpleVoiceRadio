@@ -12,15 +12,11 @@ public class RSVRPlayer {
     private String username = null;
 
     public RSVRPlayer(VoicechatConnection vc) {
-        if (this.vc == null) {
-            return;
-        }
-
         this.vc = vc;
 
         // find player
-        if (this.vc != null && vc.getPlayer() instanceof ServerPlayer) {
-            this.player = (ServerPlayer) vc.getPlayer();
+        if (this.vc != null && vc.getPlayer().getPlayer() instanceof ServerPlayer) {
+            this.player = (ServerPlayer) vc.getPlayer().getPlayer();
         }
 
         if (this.player != null) {

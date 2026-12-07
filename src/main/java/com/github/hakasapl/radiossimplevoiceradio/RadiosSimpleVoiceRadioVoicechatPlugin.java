@@ -26,8 +26,8 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
     public static VoicechatServerApi voicechatServerApi;
     public static VoicechatClientApi voicechatClientApi;
 
-    public static String RADIO_STATIC_CATEGORY = "rsvr_radio_static";
-    public static String RADIO_DISC_CATEGORY = "rsvr_radio_disc";
+    public static String RADIO_STATIC_CATEGORY = "rsvr_static";
+    public static String RADIO_DISC_CATEGORY = "rsvr_disc";
 
     /**
      * @return the unique ID for this voice chat plugin
@@ -69,14 +69,14 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
 
         VolumeCategory radioStaticCat = voicechatServerApi.volumeCategoryBuilder()
                 .setId(RADIO_STATIC_CATEGORY)
-                .setName("Radio Station Global Volume")
+                .setName("Radio")
                 .setDescription("The volume of directly tuned-in radio stations")
                 .build();
         voicechatServerApi.registerVolumeCategory(radioStaticCat);
 
         VolumeCategory radioDiscCat = voicechatServerApi.volumeCategoryBuilder()
                 .setId(RADIO_DISC_CATEGORY)
-                .setName("Radio Station Music Disc Volume")
+                .setName("Radio Discs")
                 .setDescription("The volume of music disc tuned radio stations")
                 .build();
         voicechatServerApi.registerVolumeCategory(radioDiscCat);
