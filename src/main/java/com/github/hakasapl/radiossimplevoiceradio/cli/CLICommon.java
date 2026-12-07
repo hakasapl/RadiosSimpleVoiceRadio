@@ -1,5 +1,6 @@
 package com.github.hakasapl.radiossimplevoiceradio.cli;
 
+import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -17,7 +18,7 @@ public class CLICommon {
         }
 
         final var player = context.getSource().getPlayer();
-        final var rsvrPlayer = RSVRPlayer.getPlayerByServerPlayer(player);
+        final var rsvrPlayer = PlayerList.getPlayerByServerPlayer(player);
         if (rsvrPlayer == null) {
             context.getSource().sendFailure(
                     Component.literal(

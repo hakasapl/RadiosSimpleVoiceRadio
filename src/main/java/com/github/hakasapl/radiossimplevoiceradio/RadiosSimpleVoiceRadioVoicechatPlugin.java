@@ -16,6 +16,7 @@ import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
 import net.minecraft.network.chat.Component;
 
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
+import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 import com.github.hakasapl.radiossimplevoiceradio.util.StationUtil;
 
@@ -98,7 +99,7 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
             return;
         }
 
-        final var senderPlayer = RSVRPlayer.getPlayerByVoicechatConnection(event.getSenderConnection());
+        final var senderPlayer = PlayerList.getPlayerByVoicechatConnection(event.getSenderConnection());
 
         // Check if whispering
         final var micPacket = event.getPacket();
@@ -127,11 +128,11 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
 
     private void onPlayerConnected(PlayerConnectedEvent event) {
         final var playerVC = event.getConnection();
-        RSVRPlayer.addPlayer(playerVC);
+        PlayerList.addPlayer(playerVC);
     }
 
     private void onPlayerDisconnected(PlayerDisconnectedEvent event) {
-        final var disconPlayer = RSVRPlayer.getPlayerByUUID(event.getPlayerUuid());
+        final var disconPlayer = PlayerList.getPlayerByUUID(event.getPlayerUuid());
 
         for (final var s : PersistentState.getSingleton().getStations()) {
             if (!s.isUp()) {
@@ -150,16 +151,16 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
         }
 
         // no operations can be using this object after it gets deleted here
-        RSVRPlayer.delPlayer(event.getPlayerUuid());
+        PlayerList.delPlayer(event.getPlayerUuid());
     }
 
     private void onJoinGroup(JoinGroupEvent event) {
-        final var player = RSVRPlayer.getPlayerByVoicechatConnection(event.getConnection());
+        final var player = PlayerList.getPlayerByVoicechatConnection(event.getConnection());
         denyGroupIfHosting(player, event::cancel);
     }
 
     private void onCreateGroup(CreateGroupEvent event) {
-        final var player = RSVRPlayer.getPlayerByVoicechatConnection(event.getConnection());
+        final var player = PlayerList.getPlayerByVoicechatConnection(event.getConnection());
         denyGroupIfHosting(player, event::cancel);
     }
 

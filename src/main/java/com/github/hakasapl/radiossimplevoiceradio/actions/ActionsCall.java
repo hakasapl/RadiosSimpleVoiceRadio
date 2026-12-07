@@ -1,6 +1,7 @@
 package com.github.hakasapl.radiossimplevoiceradio.actions;
 
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
+import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionState;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
@@ -109,7 +110,7 @@ public class ActionsCall {
         }
 
         // check if user is an actual pending caller
-        final var callerPlayer = RSVRPlayer.getPlayerByUsername(playerStr);
+        final var callerPlayer = PlayerList.getPlayerByUsername(playerStr);
         if (!liveStation.isPendingCaller(callerPlayer)) {
             return new ActionState(String.format("Player %s is not a pending caller", playerStr), 1);
         }
@@ -142,7 +143,7 @@ public class ActionsCall {
         }
 
         // check if user is an actual pending caller
-        final var callerPlayer = RSVRPlayer.getPlayerByUsername(playerStr);
+        final var callerPlayer = PlayerList.getPlayerByUsername(playerStr);
         if (!liveStation.isPendingCaller(callerPlayer)) {
             return new ActionState(String.format("Player %s is not a pending caller", playerStr), 1);
         }

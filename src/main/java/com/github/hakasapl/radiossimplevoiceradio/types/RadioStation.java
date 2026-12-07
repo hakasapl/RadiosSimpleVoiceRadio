@@ -252,7 +252,7 @@ public class RadioStation {
 
         // we consider radio stations equal on callsign only, other vars are irrelevant
         RadioStation rs = (RadioStation) o;
-        if (rs.getCallsign() == getCallsign()) {
+        if (rs.getCallsign().equals(getCallsign())) {
             return true;
         }
 
