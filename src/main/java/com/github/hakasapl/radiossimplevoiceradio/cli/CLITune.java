@@ -13,20 +13,28 @@ public class CLITune {
     private static final LiteralArgumentBuilder<CommandSourceStack> CMD_TUNEOUT = Commands.literal("tuneout");
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        // CMD: rsvr tunein <callsign>
+        // CMD: radio tunein <callsign>
         var cmdTuneIn = CLICommon.CMD_TOP
                 .then(CMD_TUNEIN.then(Commands.argument("callsign", StringArgumentType.string()).executes(context -> {
+                    final var player = CLICommon.getRSVRPlayerOrFail(context);
+                    if (player == null) {
+                        return -1;
+                    }
+
                     final var callsign = StringArgumentType.getString(context, "callsign");
-                    final var ownerUUID = context.getSource().getPlayer().getUUID();
-                    return ActionsTune.tuneIn(callsign, ownerUUID).printToConsole(context.getSource());
+                    return ActionsTune.tuneIn(player, callsign).printToConsole(context.getSource());
                 })));
         dispatcher.register(cmdTuneIn);
 
-        // CMD: rsvr tuneout
+        // CMD: radio tuneout
         var cmdTuneOut = CLICommon.CMD_TOP
                 .then(CMD_TUNEOUT.executes(context -> {
-                    final var ownerUUID = context.getSource().getPlayer().getUUID();
-                    return ActionsTune.tuneOut(ownerUUID).printToConsole(context.getSource());
+                    final var player = CLICommon.getRSVRPlayerOrFail(context);
+                    if (player == null) {
+                        return -1;
+                    }
+
+                    return ActionsTune.tuneOut(player).printToConsole(context.getSource());
                 }));
         dispatcher.register(cmdTuneOut);
     }

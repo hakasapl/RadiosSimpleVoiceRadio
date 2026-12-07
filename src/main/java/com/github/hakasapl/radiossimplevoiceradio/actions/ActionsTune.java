@@ -1,59 +1,27 @@
 package com.github.hakasapl.radiossimplevoiceradio.actions;
 
-import java.util.UUID;
-
-import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin;
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionState;
+import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 import com.github.hakasapl.radiossimplevoiceradio.util.StationUtil;
-
-import de.maxhenkel.voicechat.api.VoicechatConnection;
 
 public class ActionsTune {
     /**
      * Tune into a radio station that is up
      * 
-     * @param callsign   Callsign of radio station to tune into
-     * @param callerUUID UUID who requested this action
+     * @param invokePlayer player who requested this action
+     * @param callsign     Callsign of radio station to tune into
      * @return ActionState about success
      */
-    public static ActionState tuneIn(String callsign, UUID callerUUID) {
-        //
-        // Get Required Objects
-        //
-
-        final var logErrPrefix = String.format("Unable to tune into station %s with user %s:", callsign,
-                callerUUID.toString());
-
-        // get SVC server API
-        final var serverAPI = RadiosSimpleVoiceRadioVoicechatPlugin.voicechatServerApi;
-        if (serverAPI == null) {
-            return new ActionState(String.format("%s SVC server API is null", logErrPrefix), 1)
-                    .logMessage();
-        }
-
-        // get radiostation
-        final var saveState = PersistentState.getSingleton();
-        if (saveState == null) {
-            return new ActionState(String.format("%s save state is null", logErrPrefix), 1)
-                    .logMessage();
-        }
+    public static ActionState tuneIn(RSVRPlayer invokePlayer, String callsign) {
         final var station = PersistentState.getSingleton().getStation(callsign);
-
-        // get listener connection
-        final var listenConn = serverAPI.getConnectionOf(callerUUID);
-
-        //
-        // Action Logic
-        //
-
         if (station == null) {
             return new ActionState(String.format("Station %s does not exist", callsign), 1);
         }
 
-        if (StationUtil.isHostingStation(callerUUID)) {
+        if (StationUtil.isHostingStation(invokePlayer, true)) {
             // station is down
-            return new ActionState("You cannot tune into a station while hosting one", 1);
+            return new ActionState("You cannot tune into a station while hosting one or called into one", 1);
         }
 
         if (!station.isUp()) {
@@ -62,8 +30,8 @@ public class ActionsTune {
         }
 
         // tune out anything they are tuned into
-        tuneOutAllStations(listenConn);
-        station.addStaticListener(listenConn);
+        tuneOutAllStations(invokePlayer);
+        station.addStaticListener(invokePlayer);
 
         return new ActionState(String.format("Tuned into station %s", callsign), 0);
     }
@@ -71,55 +39,28 @@ public class ActionsTune {
     /**
      * Tune out of the current listening station
      * 
-     * @param callerUUID UUID who requested this action
+     * @param invokePlayer player who requested this action
      * @return ActionState about success
      */
-    public static ActionState tuneOut(UUID callerUUID) {
-        //
-        // Get Required Objects
-        //
-
-        final var logErrPrefix = String.format("Unable to tune out of current station with user %s:",
-                callerUUID.toString());
-
-        // get SVC server API
-        final var serverAPI = RadiosSimpleVoiceRadioVoicechatPlugin.voicechatServerApi;
-        if (serverAPI == null) {
-            return new ActionState(String.format("%s SVC server API is null", logErrPrefix), 1)
-                    .logMessage();
-        }
-
-        // get listener connection
-        final var listenConn = serverAPI.getConnectionOf(callerUUID);
-
-        //
-        // Action Logic
-        //
-
+    public static ActionState tuneOut(RSVRPlayer invokePlayer) {
         // tune out anything they are tuned into
-        if (tuneOutAllStations(listenConn)) {
+        if (tuneOutAllStations(invokePlayer)) {
             return new ActionState("Tuned out successfully", 0);
-        } else {
-            return new ActionState("You are not tuned into anything", 1);
         }
+
+        return new ActionState("You are not tuned into anything", 1);
     }
 
     /**
      * Helper that tunes out a voicechat client from all stations
      * 
-     * @param listener Client to tune out
+     * @param invokePlayer player to tune out of all stations
      * @return true if client was tuned out of anything
      */
-    private static boolean tuneOutAllStations(VoicechatConnection listener) {
-        // get radiostation
-        final var saveState = PersistentState.getSingleton();
-        if (saveState == null) {
-            return false;
-        }
-
+    private static boolean tuneOutAllStations(RSVRPlayer invokePlayer) {
         boolean result = false;
-        for (final var s : saveState.getStations()) {
-            result |= s.delStaticListener(listener);
+        for (final var s : PersistentState.getSingleton().getStations()) {
+            result |= s.delStaticListener(invokePlayer);
         }
 
         return result;

@@ -1,8 +1,7 @@
 package com.github.hakasapl.radiossimplevoiceradio.util;
 
-import java.util.UUID;
-
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
+import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 
 public class StationUtil {
@@ -12,7 +11,7 @@ public class StationUtil {
      * @param owner UUID of owner
      * @return true if owner is hosting any radio station, false otherwise
      */
-    public static boolean isHostingStation(UUID owner) {
+    public static boolean isHostingStation(RSVRPlayer owner, boolean checkCallers) {
         // get radiostation
         final var saveState = PersistentState.getSingleton();
         if (saveState == null) {
@@ -20,7 +19,39 @@ public class StationUtil {
         }
 
         for (final var s : saveState.getStations()) {
-            if (s.getOwnerUUID().equals(owner)) {
+            if (s.getHost().equals(owner)) {
+                return true;
+            }
+
+            if (checkCallers && s.getCallers().contains(owner)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static boolean isCallPendingAnywhere(RSVRPlayer player) {
+        return isCallPendingAnywhere(player, null);
+    }
+
+    public static boolean isCallPendingAnywhere(RSVRPlayer player, RadioStation except) {
+        // get radiostation
+        final var saveState = PersistentState.getSingleton();
+        if (saveState == null) {
+            return false;
+        }
+
+        for (final var s : saveState.getStations()) {
+            if (s == null) {
+                continue;
+            }
+
+            if (except != null && s.equals(except)) {
+                continue;
+            }
+
+            if (s.isCaller(player)) {
                 return true;
             }
         }
@@ -34,14 +65,27 @@ public class StationUtil {
      * @param player player to check
      * @return RadioStation that the player is tuned into, or null
      */
-    public static RadioStation getTunedInStation(UUID player) {
-        final var savedState = PersistentState.getSingleton();
-        if (savedState == null) {
-            return null;
+    public static RadioStation getTunedInStation(RSVRPlayer player) {
+        for (var s : PersistentState.getSingleton().getStations()) {
+            if (s.isStaticListener(player)) {
+                return s;
+            }
         }
 
-        for (var s : savedState.getStations()) {
-            if (s.isStaticListener(player)) {
+        return null;
+    }
+
+    public static RadioStation getLiveStationByHosts(RSVRPlayer player, boolean checkCallers) {
+        for (var s : PersistentState.getSingleton().getStations()) {
+            if (!s.isUp()) {
+                continue;
+            }
+
+            if (s.getHost() != null && s.getHost().equals(player)) {
+                return s;
+            }
+
+            if (checkCallers && s.isCaller(player)) {
                 return s;
             }
         }

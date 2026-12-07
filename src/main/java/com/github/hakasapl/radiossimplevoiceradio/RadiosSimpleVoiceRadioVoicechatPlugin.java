@@ -1,6 +1,5 @@
 package com.github.hakasapl.radiossimplevoiceradio;
 
-import de.maxhenkel.voicechat.api.ServerPlayer;
 import de.maxhenkel.voicechat.api.VoicechatApi;
 import de.maxhenkel.voicechat.api.VoicechatClientApi;
 import de.maxhenkel.voicechat.api.VoicechatPlugin;
@@ -11,11 +10,13 @@ import de.maxhenkel.voicechat.api.events.CreateGroupEvent;
 import de.maxhenkel.voicechat.api.events.EventRegistration;
 import de.maxhenkel.voicechat.api.events.JoinGroupEvent;
 import de.maxhenkel.voicechat.api.events.MicrophonePacketEvent;
+import de.maxhenkel.voicechat.api.events.PlayerConnectedEvent;
 import de.maxhenkel.voicechat.api.events.PlayerDisconnectedEvent;
 import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
 import net.minecraft.network.chat.Component;
 
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
+import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 import com.github.hakasapl.radiossimplevoiceradio.util.StationUtil;
 
 public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
@@ -57,6 +58,7 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
         registration.registerEvent(ClientVoicechatInitializationEvent.class, this::onClientStarted);
         registration.registerEvent(MicrophonePacketEvent.class, this::onMicrophonePacket);
         registration.registerEvent(PlayerDisconnectedEvent.class, this::onPlayerDisconnected);
+        registration.registerEvent(PlayerConnectedEvent.class, this::onPlayerConnected);
         registration.registerEvent(JoinGroupEvent.class, this::onJoinGroup);
         registration.registerEvent(CreateGroupEvent.class, this::onCreateGroup);
     }
@@ -96,12 +98,7 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
             return;
         }
 
-        // Define connection and save state
-        final var savedRadioData = PersistentState.getSingleton();
-        final var senderConnection = event.getSenderConnection();
-        if (senderConnection == null || savedRadioData == null) {
-            return;
-        }
+        final var senderPlayer = RSVRPlayer.getPlayerByVoicechatConnection(event.getSenderConnection());
 
         // Check if whispering
         final var micPacket = event.getPacket();
@@ -111,16 +108,16 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
             return;
         }
 
-        // Check if station is up
-        final var senderUUID = senderConnection.getPlayer().getUuid();
-        final var upStation = savedRadioData.getLiveStationByOwner(senderUUID);
+        final var upStation = StationUtil
+                .getLiveStationByHosts(senderPlayer, true);
         if (upStation == null) {
             // No station is up and broadcasting for this user
             return;
         }
 
         // send packet to every channel for this radio
-        for (final var c : upStation.getAudioChannels()) {
+        upStation.getStaticChannel().send(micPacket);
+        for (final var c : upStation.getDiscChannels()) {
             c.send(micPacket);
         }
 
@@ -128,52 +125,46 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
         event.cancel();
     }
 
+    private void onPlayerConnected(PlayerConnectedEvent event) {
+        final var playerVC = event.getConnection();
+        RSVRPlayer.addPlayer(playerVC);
+    }
+
     private void onPlayerDisconnected(PlayerDisconnectedEvent event) {
-        final var savedRadioData = PersistentState.getSingleton();
-        if (savedRadioData == null) {
-            return;
-        }
+        final var disconPlayer = RSVRPlayer.getPlayerByUUID(event.getPlayerUuid());
 
-        final var disconUUID = event.getPlayerUuid();
-        if (disconUUID == null) {
-            return;
-        }
-
-        for (final var s : savedRadioData.getStations()) {
+        for (final var s : PersistentState.getSingleton().getStations()) {
             if (!s.isUp()) {
                 // if station isn't up, nothing to do
                 continue;
             }
 
-            if (s.getOwnerUUID() == event.getPlayerUuid()) {
+            if (s.getHost().equals(disconPlayer)) {
                 // the disconnected player owns this channel
                 // set it down
                 s.bringDown();
                 continue;
             }
 
-            s.delStaticListenerByUUID(event.getPlayerUuid());
+            s.delStaticListener(disconPlayer);
         }
+
+        // no operations can be using this object after it gets deleted here
+        RSVRPlayer.delPlayer(event.getPlayerUuid());
     }
 
     private void onJoinGroup(JoinGroupEvent event) {
-        if (event.getConnection() == null || event.getConnection().getPlayer() == null) {
-            return;
-        }
-
-        denyGroupIfHosting(event.getConnection().getPlayer(), event::cancel);
+        final var player = RSVRPlayer.getPlayerByVoicechatConnection(event.getConnection());
+        denyGroupIfHosting(player, event::cancel);
     }
 
     private void onCreateGroup(CreateGroupEvent event) {
-        if (event.getConnection() == null || event.getConnection().getPlayer() == null) {
-            return;
-        }
-
-        denyGroupIfHosting(event.getConnection().getPlayer(), event::cancel);
+        final var player = RSVRPlayer.getPlayerByVoicechatConnection(event.getConnection());
+        denyGroupIfHosting(player, event::cancel);
     }
 
-    private void denyGroupIfHosting(ServerPlayer player, Runnable deny) {
-        if (!StationUtil.isHostingStation(player.getUuid())) {
+    private void denyGroupIfHosting(RSVRPlayer player, Runnable deny) {
+        if (!StationUtil.isHostingStation(player, true)) {
             return;
         }
 

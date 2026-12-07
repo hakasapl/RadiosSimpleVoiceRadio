@@ -2,7 +2,6 @@ package com.github.hakasapl.radiossimplevoiceradio.state;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
@@ -97,15 +96,5 @@ public class PersistentState extends SavedData {
 
     public void setStations(List<RadioStation> newStations) {
         stations = newStations;
-    }
-
-    public RadioStation getLiveStationByOwner(UUID player) {
-        for (var s : getStations()) {
-            if (s.isUp() && s.getOwnerUUID() == player) {
-                return s;
-            }
-        }
-
-        return null;
     }
 }

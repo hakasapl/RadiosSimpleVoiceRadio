@@ -7,10 +7,8 @@ import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicecha
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
-import de.maxhenkel.voicechat.api.VoicechatConnection;
-import de.maxhenkel.voicechat.api.audiochannel.AudioChannel;
+import de.maxhenkel.voicechat.api.audiochannel.LocationalAudioChannel;
 import de.maxhenkel.voicechat.api.audiochannel.StaticAudioChannel;
-import net.minecraft.server.level.ServerPlayer;
 
 public class RadioStation {
     // STATIC VARS (they do not change across sessions)
@@ -19,10 +17,13 @@ public class RadioStation {
     private UUID ownerUUID;
 
     // DYNAMIC VARS (they are reset and change on every session)
-    private ServerPlayer host;
+    private RSVRPlayer host;
     private boolean isUp;
-    private ArrayList<AudioChannel> channels;
-    private ArrayList<VoicechatConnection> staticListeners;
+    private StaticAudioChannel staticChannel;
+    private ArrayList<RSVRPlayer> staticListeners;
+    private ArrayList<LocationalAudioChannel> discChannels;
+    private ArrayList<RSVRPlayer> callers;
+    private ArrayList<RSVRPlayer> pendingCallers;
 
     public RadioStation(String callsign, String owner, UUID ownerUUID) {
         this.callsign = callsign;
@@ -30,8 +31,11 @@ public class RadioStation {
         this.ownerUUID = ownerUUID;
         this.host = null;
         this.isUp = false;
-        this.channels = new ArrayList<>();
+        this.staticChannel = null;
         this.staticListeners = new ArrayList<>();
+        this.discChannels = new ArrayList<>();
+        this.callers = new ArrayList<>();
+        this.pendingCallers = new ArrayList<>();
     }
 
     public RadioStation(String callsign, String owner, String ownerUUID) {
@@ -40,16 +44,15 @@ public class RadioStation {
         this.ownerUUID = UUID.fromString(ownerUUID);
         this.host = null;
         this.isUp = false;
-        this.channels = new ArrayList<>();
+        this.staticChannel = null;
         this.staticListeners = new ArrayList<>();
+        this.discChannels = new ArrayList<>();
+        this.callers = new ArrayList<>();
+        this.pendingCallers = new ArrayList<>();
     }
 
     public String getCallsign() {
         return callsign;
-    }
-
-    public void setCallsign(String newName) {
-        callsign = newName;
     }
 
     public UUID getOwnerUUID() {
@@ -60,19 +63,11 @@ public class RadioStation {
         return ownerUUID.toString();
     }
 
-    public void setOwnerUUID(UUID newOwnerUUID) {
-        ownerUUID = newOwnerUUID;
-    }
-
     public String getOwner() {
         return owner;
     }
 
-    public void setOwner(String newOwner) {
-        owner = newOwner;
-    }
-
-    public ServerPlayer getHost() {
+    public RSVRPlayer getHost() {
         return host;
     }
 
@@ -80,27 +75,27 @@ public class RadioStation {
         return isUp;
     }
 
-    private void setUp(boolean newIsUp) {
-        isUp = newIsUp;
+    public StaticAudioChannel getStaticChannel() {
+        return staticChannel;
     }
 
-    public boolean bringDown() {
-        if (!isUp()) {
-            // already down
-            return false;
-        }
-
-        for (final var c : getAudioChannels()) {
-            delAudioChannel(c);
-        }
-
-        this.host = null;
-
-        setUp(false);
-        return true;
+    public ArrayList<RSVRPlayer> getStaticListeners() {
+        return staticListeners;
     }
 
-    public boolean bringUp(ServerPlayer host) {
+    public ArrayList<LocationalAudioChannel> getDiscChannels() {
+        return discChannels;
+    }
+
+    public ArrayList<RSVRPlayer> getCallers() {
+        return callers;
+    }
+
+    public ArrayList<RSVRPlayer> getPendingCallers() {
+        return pendingCallers;
+    }
+
+    public boolean bringUp(RSVRPlayer host) {
         if (isUp()) {
             return false;
         }
@@ -116,126 +111,131 @@ public class RadioStation {
         final var channel = serverAPI.createStaticAudioChannel(channelUUID);
         channel.setBypassGroupIsolation(true);
         channel.setCategory(RadiosSimpleVoiceRadioVoicechatPlugin.RADIO_STATIC_CATEGORY);
-        addAudioChannel(channel);
+        channel.addTarget(host.getVoicechatConnection());
+        staticChannel = channel;
 
-        setUp(true);
+        // TODO! bring up locational channels here too
+
+        isUp = true;
         return true;
     }
 
-    public ArrayList<AudioChannel> getAudioChannels() {
-        return channels;
-    }
-
-    public boolean addAudioChannel(AudioChannel newChannel) {
-        if (newChannel instanceof StaticAudioChannel && getStaticChannel() != null) {
-            // 2 static audio channels are not allowed - 1 per station
+    public boolean bringDown() {
+        if (!isUp()) {
+            // already down
             return false;
         }
 
-        return channels.add(newChannel);
-    }
+        this.callers.clear();
 
-    public boolean delAudioChannel(AudioChannel oldChannel) {
-        if (oldChannel instanceof StaticAudioChannel statChannel) {
-            // deleting the static audio channel, clear listeners too
-            statChannel.clearTargets();
-            staticListeners.clear();
+        this.staticChannel.clearTargets();
+        this.staticListeners.clear();
+        this.staticChannel.flush();
+        this.staticChannel = null;
+
+        for (final var c : getDiscChannels()) {
+            c.flush();
+            discChannels.remove(c);
         }
 
-        oldChannel.flush();
+        this.host = null;
 
-        return channels.remove(oldChannel);
+        isUp = false;
+        return true;
     }
 
-    public ArrayList<VoicechatConnection> getStaticListeners() {
-        return staticListeners;
-    }
-
-    public boolean addStaticListener(VoicechatConnection newVc) {
-        final var staticAudioChannel = getStaticChannel();
-        if (staticAudioChannel == null) {
+    public boolean addStaticListener(RSVRPlayer newListener) {
+        if (!isUp()) {
+            // station is down
             return false;
         }
 
-        for (final var vc : getStaticListeners()) {
-            if (vc.getPlayer().equals(newVc.getPlayer())) {
-                // already exists
-                return false;
-            }
-        }
-
-        staticAudioChannel.addTarget(newVc);
-        return staticListeners.add(newVc);
-    }
-
-    public boolean delStaticListener(VoicechatConnection oldVc) {
-        final var staticAudioChannel = getStaticChannel();
-        if (staticAudioChannel == null) {
-            return false;
-        }
-
-        for (final var vc : getStaticListeners()) {
-            if (vc.getPlayer().equals(oldVc.getPlayer())) {
-                // found it
-                staticAudioChannel.removeTarget(vc);
-                return staticListeners.remove(vc);
-            }
+        if (staticListeners.add(newListener)) {
+            getStaticChannel().addTarget(newListener.getVoicechatConnection());
+            return true;
         }
 
         return false;
     }
 
-    public boolean isStaticListener(VoicechatConnection vc) {
-        if (vc == null || vc.getPlayer() == null) {
+    public boolean delStaticListener(RSVRPlayer oldListener) {
+        if (!isUp()) {
+            // station is down
             return false;
         }
 
-        return isStaticListener(vc.getPlayer().getUuid());
+        if (staticListeners.remove(oldListener)) {
+            getStaticChannel().removeTarget(oldListener.getVoicechatConnection());
+            return true;
+        }
+
+        return false;
     }
 
-    public boolean isStaticListener(UUID listenerUUID) {
+    public boolean isStaticListener(RSVRPlayer listener) {
+        if (!isUp()) {
+            // station is down
+            return false;
+        }
+
+        return staticListeners.contains(listener);
+    }
+
+    private boolean addCaller(RSVRPlayer newCaller) {
         if (!isUp()) {
             return false;
         }
 
-        final var listeners = getStaticListeners();
-        for (var l : listeners) {
-            final var checkUUID = l.getPlayer().getUuid();
-            if (listenerUUID.equals(checkUUID)) {
-                return true;
-            }
-        }
-
-        return false;
+        // if result is false that's fine, they were already tuned in
+        addStaticListener(newCaller);
+        return callers.add(newCaller);
     }
 
-    public boolean delStaticListenerByUUID(UUID playerUUID) {
-        final var staticAudioChannel = getStaticChannel();
-        if (staticAudioChannel == null) {
+    public boolean delCaller(RSVRPlayer oldCaller) {
+        if (!isUp()) {
             return false;
         }
 
-        for (final var vc : getStaticListeners()) {
-            if (vc.getPlayer().getUuid().equals(playerUUID)) {
-                // found it
-                staticAudioChannel.removeTarget(vc);
-                return staticListeners.remove(vc);
-            }
-        }
-
-        return false;
+        delStaticListener(oldCaller);
+        return callers.remove(oldCaller);
     }
 
-    public StaticAudioChannel getStaticChannel() {
-        for (final var c : getAudioChannels()) {
-            if (!(c instanceof StaticAudioChannel)) {
-                continue;
-            }
-
-            return (StaticAudioChannel) c;
+    public boolean isCaller(RSVRPlayer caller) {
+        if (!isUp()) {
+            return false;
         }
 
-        return null;
+        return callers.contains(caller);
+    }
+
+    public boolean addPendingCaller(RSVRPlayer newPendingCaller) {
+        if (!isUp()) {
+            return false;
+        }
+
+        return pendingCallers.add(newPendingCaller);
+    }
+
+    public boolean delPendingCaller(RSVRPlayer oldPendingCaller) {
+        if (!isUp()) {
+            return false;
+        }
+
+        return pendingCallers.remove(oldPendingCaller);
+    }
+
+    public boolean isPendingCaller(RSVRPlayer pendingCaller) {
+        if (!isUp()) {
+            return false;
+        }
+
+        return pendingCallers.contains(pendingCaller);
+    }
+
+    public boolean acceptPendingCaller(RSVRPlayer pendingCaller) {
+        addCaller(pendingCaller);
+        delPendingCaller(pendingCaller);
+        return true;
     }
 
     @Override

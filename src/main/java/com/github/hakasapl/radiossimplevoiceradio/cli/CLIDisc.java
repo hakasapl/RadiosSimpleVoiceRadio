@@ -13,20 +13,28 @@ public class CLIDisc {
     private static final LiteralArgumentBuilder<CommandSourceStack> CMD_RESETDISK = Commands.literal("resetdisc");
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        // CMD: rsvr discburn <callsign>
+        // CMD: radio discburn <callsign>
         var cmdTuneIn = CLICommon.CMD_TOP
                 .then(CMD_BURNDISK.then(Commands.argument("callsign", StringArgumentType.string()).executes(context -> {
+                    final var player = CLICommon.getRSVRPlayerOrFail(context);
+                    if (player == null) {
+                        return -1;
+                    }
+
                     final var callsign = StringArgumentType.getString(context, "callsign");
-                    final var ownerUUID = context.getSource().getPlayer().getUUID();
-                    return ActionsDisc.burnDisc(callsign, ownerUUID).printToConsole(context.getSource());
+                    return ActionsDisc.burnDisc(player, callsign).printToConsole(context.getSource());
                 })));
         dispatcher.register(cmdTuneIn);
 
-        // CMD: rsvr resetdisc
+        // CMD: radio resetdisc
         var cmdTuneOut = CLICommon.CMD_TOP
                 .then(CMD_RESETDISK.executes(context -> {
-                    final var ownerUUID = context.getSource().getPlayer().getUUID();
-                    return ActionsDisc.resetDisc(ownerUUID).printToConsole(context.getSource());
+                    final var player = CLICommon.getRSVRPlayerOrFail(context);
+                    if (player == null) {
+                        return -1;
+                    }
+
+                    return ActionsDisc.resetDisc(player).printToConsole(context.getSource());
                 }));
         dispatcher.register(cmdTuneOut);
     }

@@ -14,23 +14,31 @@ public class CLIText {
             .literal("textstation");
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        // CMD: rsvr textin <message>
+        // CMD: radio textin <message>
         var cmdTextIn = CLICommon.CMD_TOP
                 .then(CMD_TEXTIN.then(Commands.argument("message", StringArgumentType.string()).executes(context -> {
+                    final var player = CLICommon.getRSVRPlayerOrFail(context);
+                    if (player == null) {
+                        return -1;
+                    }
+
                     final var message = StringArgumentType.getString(context, "message");
-                    final var ownerUUID = context.getSource().getPlayer().getUUID();
-                    return ActionsText.textIn(ownerUUID, message).printToConsole(context.getSource());
+                    return ActionsText.textIn(player, message).printToConsole(context.getSource());
                 })));
         dispatcher.register(cmdTextIn);
 
-        // CMD: rsvr textstation <callsign> <message>
+        // CMD: radio textstation <callsign> <message>
         var cmdTextStation = CLICommon.CMD_TOP
                 .then(CMD_TEXTSTATION.then(Commands.argument("callsign", StringArgumentType.string())
                         .then(Commands.argument("message", StringArgumentType.string()).executes(context -> {
+                            final var player = CLICommon.getRSVRPlayerOrFail(context);
+                            if (player == null) {
+                                return -1;
+                            }
+
                             final var callsign = StringArgumentType.getString(context, "callsign");
                             final var message = StringArgumentType.getString(context, "message");
-                            final var ownerUUID = context.getSource().getPlayer().getUUID();
-                            return ActionsText.textIn(ownerUUID, message, callsign)
+                            return ActionsText.textIn(player, message, callsign)
                                     .printToConsole(context.getSource());
                         }))));
         dispatcher.register(cmdTextStation);
