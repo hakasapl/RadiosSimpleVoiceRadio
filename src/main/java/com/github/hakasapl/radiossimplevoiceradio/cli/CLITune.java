@@ -9,12 +9,13 @@ import net.minecraft.commands.Commands;
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsTune;
 
 public class CLITune {
-    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_TUNEIN = Commands.literal("tunein");
-    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_TUNEOUT = Commands.literal("tuneout");
+    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_TUNE = Commands.literal("tune");
+    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_TUNEIN = Commands.literal("start");
+    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_TUNEOUT = Commands.literal("end");
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        // CMD: radio tunein <callsign>
-        var cmdTuneIn = CLICommon.CMD_TOP
+        // CMD: radio tune start <callsign>
+        var cmdTuneIn = CLICommon.CMD_TOP.then(CMD_TUNE
                 .then(CMD_TUNEIN.then(Commands.argument("callsign", StringArgumentType.string()).executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
                     if (player == null) {
@@ -23,11 +24,11 @@ public class CLITune {
 
                     final var callsign = StringArgumentType.getString(context, "callsign");
                     return ActionsTune.tuneIn(player, callsign).printToConsole(context.getSource());
-                })));
+                }))));
         dispatcher.register(cmdTuneIn);
 
-        // CMD: radio tuneout
-        var cmdTuneOut = CLICommon.CMD_TOP
+        // CMD: radio tune end
+        var cmdTuneOut = CLICommon.CMD_TOP.then(CMD_TUNE
                 .then(CMD_TUNEOUT.executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
                     if (player == null) {
@@ -35,7 +36,7 @@ public class CLITune {
                     }
 
                     return ActionsTune.tuneOut(player).printToConsole(context.getSource());
-                }));
+                })));
         dispatcher.register(cmdTuneOut);
     }
 }

@@ -9,12 +9,13 @@ import net.minecraft.commands.Commands;
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsDisc;
 
 public class CLIDisc {
-    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_BURNDISK = Commands.literal("burndisc");
-    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_RESETDISK = Commands.literal("resetdisc");
+    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_DISK = Commands.literal("disc");
+    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_BURNDISK = Commands.literal("burn");
+    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_RESETDISK = Commands.literal("reset");
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        // CMD: radio discburn <callsign>
-        var cmdTuneIn = CLICommon.CMD_TOP
+        // CMD: radio disc burn <callsign>
+        var cmdTuneIn = CLICommon.CMD_TOP.then(CMD_DISK
                 .then(CMD_BURNDISK.then(Commands.argument("callsign", StringArgumentType.string()).executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
                     if (player == null) {
@@ -23,11 +24,11 @@ public class CLIDisc {
 
                     final var callsign = StringArgumentType.getString(context, "callsign");
                     return ActionsDisc.burnDisc(player, callsign).printToConsole(context.getSource());
-                })));
+                }))));
         dispatcher.register(cmdTuneIn);
 
-        // CMD: radio resetdisc
-        var cmdTuneOut = CLICommon.CMD_TOP
+        // CMD: radio disc reset
+        var cmdTuneOut = CLICommon.CMD_TOP.then(CMD_DISK
                 .then(CMD_RESETDISK.executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
                     if (player == null) {
@@ -35,7 +36,7 @@ public class CLIDisc {
                     }
 
                     return ActionsDisc.resetDisc(player).printToConsole(context.getSource());
-                }));
+                })));
         dispatcher.register(cmdTuneOut);
     }
 }

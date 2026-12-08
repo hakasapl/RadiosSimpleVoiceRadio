@@ -9,14 +9,12 @@ import net.minecraft.commands.Commands;
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsText;
 
 public class CLIText {
-    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_TEXTIN = Commands.literal("textin");
-    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_TEXTSTATION = Commands
-            .literal("textstation");
+    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_TEXT = Commands.literal("text");
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        // CMD: radio textin <message>
+        // CMD: radio text <message> [callsign]
         var cmdTextIn = CLICommon.CMD_TOP
-                .then(CMD_TEXTIN.then(Commands.argument("message", StringArgumentType.string()).executes(context -> {
+                .then(CMD_TEXT.then(Commands.argument("message", StringArgumentType.string()).executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
                     if (player == null) {
                         return -1;
@@ -24,23 +22,17 @@ public class CLIText {
 
                     final var message = StringArgumentType.getString(context, "message");
                     return ActionsText.textIn(player, message).printToConsole(context.getSource());
-                })));
+                }).then(Commands.argument("callsign", StringArgumentType.string()).executes(context -> {
+                    final var player = CLICommon.getRSVRPlayerOrFail(context);
+                    if (player == null) {
+                        return -1;
+                    }
+
+                    final var callsign = StringArgumentType.getString(context, "callsign");
+                    final var message = StringArgumentType.getString(context, "message");
+                    return ActionsText.textIn(player, message, callsign)
+                            .printToConsole(context.getSource());
+                }))));
         dispatcher.register(cmdTextIn);
-
-        // CMD: radio textstation <callsign> <message>
-        var cmdTextStation = CLICommon.CMD_TOP
-                .then(CMD_TEXTSTATION.then(Commands.argument("callsign", StringArgumentType.string())
-                        .then(Commands.argument("message", StringArgumentType.string()).executes(context -> {
-                            final var player = CLICommon.getRSVRPlayerOrFail(context);
-                            if (player == null) {
-                                return -1;
-                            }
-
-                            final var callsign = StringArgumentType.getString(context, "callsign");
-                            final var message = StringArgumentType.getString(context, "message");
-                            return ActionsText.textIn(player, message, callsign)
-                                    .printToConsole(context.getSource());
-                        }))));
-        dispatcher.register(cmdTextStation);
     }
 }
