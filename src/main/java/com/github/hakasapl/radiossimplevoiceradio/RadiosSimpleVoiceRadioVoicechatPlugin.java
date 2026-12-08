@@ -105,7 +105,6 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
         final var micPacket = event.getPacket();
         if (micPacket.isWhispering()) {
             // If whispering, we don't want to forward packets at all
-            // TODO whispers should go to people that are called-in only
             return;
         }
 
@@ -117,7 +116,11 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
         }
 
         // send packet to every channel for this radio
-        upStation.getStaticChannel().send(micPacket);
+        final var statChannel = upStation.getStaticChannel();
+        statChannel.setFilter(p -> !p.getUuid().equals(senderPlayer.getUUID()));
+        statChannel.send(micPacket);
+        statChannel.setFilter(null);
+
         for (final var c : upStation.getDiscChannels()) {
             c.send(micPacket);
         }

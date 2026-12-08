@@ -19,6 +19,10 @@ public class StationUtil {
         }
 
         for (final var s : saveState.getStations()) {
+            if (!s.isUp()) {
+                continue;
+            }
+
             if (s.getHost().equals(owner)) {
                 return true;
             }

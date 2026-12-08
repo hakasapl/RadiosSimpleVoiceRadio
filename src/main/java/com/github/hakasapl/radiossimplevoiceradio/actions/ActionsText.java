@@ -51,9 +51,13 @@ public class ActionsText {
             return new ActionState("This station was not found", 1);
         }
 
+        if (!station.isUp()) {
+            return new ActionState(String.format("Station %s is down", station.getCallsign()), 1);
+        }
+
         // Send to host
         final var host = station.getHost().getPlayer();
-        final var msgString = String.format("[TextIn] %s", message);
+        final var msgString = String.format("[Text from \"%s\"] %s", invokePlayer.getUsername(), message);
         host.sendSystemMessage(Component.literal(msgString));
 
         return new ActionState(String.format("Sent message to station %s", station.getCallsign()), 0);

@@ -8,6 +8,8 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsCall;
+import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
+import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 
 public class CLICall {
     private static final LiteralArgumentBuilder<CommandSourceStack> CMD_CALL = Commands.literal("call");
@@ -15,12 +17,12 @@ public class CLICall {
     private static final LiteralArgumentBuilder<CommandSourceStack> CMD_CALLOUT = Commands.literal("end");
     private static final LiteralArgumentBuilder<CommandSourceStack> CMD_CALLACCEPT = Commands.literal("accept");
     private static final LiteralArgumentBuilder<CommandSourceStack> CMD_CALLDENY = Commands.literal("deny");
-    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_CALLLIST = Commands.literal("calllist");
+    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_CALLLIST = Commands.literal("list");
     private static final LiteralArgumentBuilder<CommandSourceStack> CMD_CALLPENDINGLIST = Commands
-            .literal("callpendinglist");
+            .literal("pending");
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        // CMD: radio call start [callsign]
+        // CMD: radio call start [<callsign>]
         var cmdCallIn = CLICommon.CMD_TOP.then(CMD_CALL.then(CMD_CALLIN.executes(context -> {
             final var player = CLICommon.getRSVRPlayerOrFail(context);
             if (player == null) {
@@ -52,13 +54,18 @@ public class CLICall {
 
         // CMD: radio call accept <player>
         var cmdCallAccept = CLICommon.CMD_TOP.then(CMD_CALL.then(CMD_CALLACCEPT
-                .then(Commands.argument("player", StringArgumentType.string()).executes(context -> {
+                .then(Commands.argument("player", EntityArgument.players()).executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
                     if (player == null) {
                         return -1;
                     }
 
-                    final var callPlayer = StringArgumentType.getString(context, "player");
+                    final var callPlayerCLI = EntityArgument.getPlayer(context, "player");
+                    RSVRPlayer callPlayer = null;
+                    if (callPlayerCLI != null) {
+                        callPlayer = PlayerList.getPlayerByServerPlayer(callPlayerCLI);
+                    }
+
                     return ActionsCall.callAccept(player, callPlayer).printToConsole(context.getSource());
                 }))));
         dispatcher.register(cmdCallAccept);
@@ -71,7 +78,12 @@ public class CLICall {
                         return -1;
                     }
 
-                    final var callPlayer = StringArgumentType.getString(context, "player");
+                    final var callPlayerCLI = EntityArgument.getPlayer(context, "player");
+                    RSVRPlayer callPlayer = null;
+                    if (callPlayerCLI != null) {
+                        callPlayer = PlayerList.getPlayerByServerPlayer(callPlayerCLI);
+                    }
+
                     return ActionsCall.callDeny(player, callPlayer).printToConsole(context.getSource());
                 }))));
         dispatcher.register(cmdCallDeny);

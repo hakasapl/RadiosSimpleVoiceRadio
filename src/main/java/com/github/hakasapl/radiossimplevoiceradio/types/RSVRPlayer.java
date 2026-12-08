@@ -21,7 +21,7 @@ public class RSVRPlayer {
 
         if (this.player != null) {
             this.uuid = this.player.getUUID();
-            this.username = this.player.getName().toString();
+            this.username = this.player.getName().getString();
         }
     }
 

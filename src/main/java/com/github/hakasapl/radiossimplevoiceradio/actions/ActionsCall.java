@@ -1,7 +1,6 @@
 package com.github.hakasapl.radiossimplevoiceradio.actions;
 
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
-import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionState;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
@@ -57,9 +56,13 @@ public class ActionsCall {
             return new ActionState("You already have a call pending with a different station", 1);
         }
 
+        if (station.isPendingCaller(invokePlayer)) {
+            return new ActionState("You already have a call pending with this station", 1);
+        }
+
         // initiate pending call to station
         if (!station.addPendingCaller(invokePlayer)) {
-            return new ActionState("You already have a call pending with this station", 1);
+            return new ActionState("This station is not up", 1);
         }
 
         // send message to host
@@ -76,7 +79,7 @@ public class ActionsCall {
      * @return ActionState about success
      */
     public static ActionState callOut(RSVRPlayer invokePlayer) {
-        final var callerStation = StationUtil.getLiveStationByHosts(invokePlayer, false);
+        final var callerStation = StationUtil.getLiveStationByHosts(invokePlayer, true);
         if (callerStation == null) {
             return new ActionState("You are not currently called into a station", 1);
         }
@@ -102,29 +105,33 @@ public class ActionsCall {
      * @param playerStr    Player to accept call from
      * @return ActionState about success
      */
-    public static ActionState callAccept(RSVRPlayer invokePlayer, String playerStr) {
+    public static ActionState callAccept(RSVRPlayer invokePlayer, RSVRPlayer callerPlayer) {
         // get current station
         final var liveStation = StationUtil.getLiveStationByHosts(invokePlayer, false);
         if (liveStation == null) {
             return new ActionState("You are not currently hosting any station", 1);
         }
 
+        if (callerPlayer == null) {
+            return new ActionState("This player has no valid voicechat connection", 1);
+        }
+
         // check if user is an actual pending caller
-        final var callerPlayer = PlayerList.getPlayerByUsername(playerStr);
         if (!liveStation.isPendingCaller(callerPlayer)) {
-            return new ActionState(String.format("Player %s is not a pending caller", playerStr), 1);
+            return new ActionState(String.format("Player %s is not a pending caller", callerPlayer.getUsername()), 1);
         }
 
         // accept caller
         if (!liveStation.acceptPendingCaller(callerPlayer)) {
-            return new ActionState(String.format("Unknown error accepting call from %s", playerStr), 1);
+            return new ActionState(String.format("Unknown error accepting call from %s", callerPlayer.getUsername()),
+                    1);
         }
 
         // Send message to caller
         final var msgString = String.format("You are now called into station %s", liveStation.getCallsign());
         callerPlayer.getPlayer().sendSystemMessage(Component.literal(msgString));
 
-        return new ActionState(String.format("User %s is on the line", playerStr), 0);
+        return new ActionState(String.format("User %s is on the line", callerPlayer.getUsername()), 0);
     }
 
     /**
@@ -135,29 +142,33 @@ public class ActionsCall {
      * @param playerStr    Player to deny call from
      * @return ActionState about success
      */
-    public static ActionState callDeny(RSVRPlayer invokePlayer, String playerStr) {
+    public static ActionState callDeny(RSVRPlayer invokePlayer, RSVRPlayer callerPlayer) {
         // get current station
         final var liveStation = StationUtil.getLiveStationByHosts(invokePlayer, false);
         if (liveStation == null) {
             return new ActionState("You are not currently hosting any station", 1);
         }
 
+        if (callerPlayer == null) {
+            return new ActionState("This player has no valid voicechat connection", 1);
+        }
+
         // check if user is an actual pending caller
-        final var callerPlayer = PlayerList.getPlayerByUsername(playerStr);
         if (!liveStation.isPendingCaller(callerPlayer)) {
-            return new ActionState(String.format("Player %s is not a pending caller", playerStr), 1);
+            return new ActionState(String.format("Player %s is not a pending caller", callerPlayer.getUsername()), 1);
         }
 
         // accept caller
         if (!liveStation.delPendingCaller(callerPlayer)) {
-            return new ActionState(String.format("Unknown error accepting call from %s", playerStr), 1);
+            return new ActionState(String.format("Unknown error accepting call from %s", callerPlayer.getUsername()),
+                    1);
         }
 
         // Send message to caller
         final var msgString = String.format("Your call to station %s has been denied", liveStation.getCallsign());
         callerPlayer.getPlayer().sendSystemMessage(Component.literal(msgString));
 
-        return new ActionState(String.format("CallIn from user %s has been denied", playerStr), 0);
+        return new ActionState(String.format("CallIn from user %s has been denied", callerPlayer.getUsername()), 0);
     }
 
     /**
@@ -173,7 +184,7 @@ public class ActionsCall {
             return new ActionState("You are not currently hosting any station", 1);
         }
 
-        String outMsg = "";
+        String outMsg = "Pending Callers:\n";
         for (var c : liveStation.getPendingCallers()) {
             outMsg += String.format("%s\n", c.getUsername());
         }
@@ -195,7 +206,7 @@ public class ActionsCall {
             return new ActionState("You are not currently hosting any station", 1);
         }
 
-        String outMsg = "";
+        String outMsg = "Active Callers:\n";
         for (var c : liveStation.getCallers()) {
             outMsg += String.format("%s\n", c.getUsername());
         }
