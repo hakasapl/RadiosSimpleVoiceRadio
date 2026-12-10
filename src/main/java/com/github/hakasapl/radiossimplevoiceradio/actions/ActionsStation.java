@@ -1,11 +1,17 @@
 package com.github.hakasapl.radiossimplevoiceradio.actions;
 
+import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
-import com.github.hakasapl.radiossimplevoiceradio.types.ActionState;
+import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
+import com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil;
 import com.github.hakasapl.radiossimplevoiceradio.util.Permissions;
 import com.github.hakasapl.radiossimplevoiceradio.util.Validation;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 public class ActionsStation {
     /**
@@ -13,17 +19,37 @@ public class ActionsStation {
      * 
      * @return String of stations to output (one for each line)
      */
-    public static ActionState stationList() {
+    public static ActionResult stationList(boolean onlyUp) {
         var stations = PersistentState.getSingleton().getStations();
 
-        String outList = String.format("There are %o radio stations\n", stations.size());
-        for (var s : stations) {
-            outList += String.format("%s (%s)\n", s.getCallsign(), s.getOwner());
-        }
-        // remove the last newline
-        outList = outList.substring(0, outList.length() - 1);
+        MutableComponent headerCmp = Component
+                .literal(onlyUp ? "Radio stations that are up:" : "Radio stations:")
+                .withStyle(ChatFormatting.GREEN);
 
-        return new ActionState(outList, 0);
+        MutableComponent outList = Component.literal("");
+        boolean atLeastOne = false;
+        for (var s : stations) {
+            if (onlyUp && !s.isUp()) {
+                continue;
+            }
+
+            atLeastOne = true;
+            outList.append(Component.literal("\n"));
+
+            final var stationUpCmd = String.format("/radio tune start %s", s.getCallsign());
+            final var stationCmp = ChatUtil.clickableLink(s.getCallsign(), stationUpCmd);
+            final var stationOwnerCmp = Component.literal("( " + s.getOwner() + " )").withStyle(ChatFormatting.WHITE);
+
+            outList.append(stationCmp).append(Component.literal(" ")).append(stationOwnerCmp);
+        }
+
+        if (atLeastOne) {
+            outList = headerCmp.append(outList);
+            return new ActionResult(outList, 0);
+        }
+
+        outList = Component.literal(onlyUp ? "There are no radio stations up" : "There are no radio stations");
+        return new ActionResult(outList, 1);
     }
 
     /**
@@ -33,18 +59,18 @@ public class ActionsStation {
      * @param callsign     Callsign of station to add
      * @return ActionState about success
      */
-    public static ActionState stationAdd(RSVRPlayer invokePlayer, String callsign) {
+    public static ActionResult stationAdd(RSVRPlayer invokePlayer, String callsign) {
         if (!Validation.validateCallsign(callsign)) {
-            return new ActionState("Callsign must be 4 characters and all letters", 1);
+            return new ActionResult("Callsign must be 4 characters and all letters", 1);
         }
 
         final var newStation = new RadioStation(callsign, invokePlayer.getUsername(), invokePlayer.getUUID());
 
         final var saveState = PersistentState.getSingleton();
         if (saveState.addStation(newStation)) {
-            return new ActionState(String.format("Added station %s", callsign), 0);
+            return new ActionResult(String.format("Added station %s", callsign), 0);
         } else {
-            return new ActionState(String.format("Station %s already exists", callsign), 1);
+            return new ActionResult(String.format("Station %s already exists", callsign), 1);
         }
     }
 
@@ -55,24 +81,24 @@ public class ActionsStation {
      * @param callsign     Callsign of station to delete
      * @return ActionState about success
      */
-    public static ActionState stationDel(RSVRPlayer invokePlayer, String callsign) {
+    public static ActionResult stationDel(RSVRPlayer invokePlayer, String callsign) {
         // get radio station
         final var saveState = PersistentState.getSingleton();
         var station = saveState.getStation(callsign);
         if (station == null) {
-            return new ActionState(String.format("Station %s does not exist", callsign), 1);
+            return new ActionResult(String.format("Station %s does not exist", callsign), 1);
         }
 
         // validate permissions
         if (!Permissions.canOperateOnStation(station, invokePlayer)) {
-            return new ActionState("You do not have permission to operate this station",
+            return new ActionResult("You do not have permission to operate this station",
                     1);
         }
 
         if (saveState.removeStation(station)) {
-            return new ActionState(String.format("Deleted station %s", callsign), 0);
+            return new ActionResult(String.format("Deleted station %s", callsign), 0);
         } else {
-            return new ActionState(String.format("Unable to remove station %s", callsign), 1);
+            return new ActionResult(String.format("Unable to remove station %s", callsign), 1);
         }
     }
 
@@ -83,25 +109,34 @@ public class ActionsStation {
      * @param callsign     Callsign of station to bring up
      * @return ActionState about success
      */
-    public static ActionState stationUp(RSVRPlayer invokePlayer, String callsign) {
+    public static ActionResult stationUp(RSVRPlayer invokePlayer, String callsign) {
         final var station = PersistentState.getSingleton().getStation(callsign);
         if (station == null) {
-            return new ActionState(String.format("Station %s does not exist", callsign), 1);
+            return new ActionResult(String.format("Station %s does not exist", callsign), 1);
         }
 
         // validate permissions
         if (!Permissions.canOperateOnStation(station, invokePlayer)) {
-            return new ActionState("You do not have permission to operate this station", 1);
+            return new ActionResult("You do not have permission to operate this station", 1);
         }
 
         if (station.isUp()) {
-            return new ActionState("Station is already up", 1);
+            return new ActionResult("Station is already up", 1);
         }
 
         // Create static audio channel
         station.bringUp(invokePlayer);
 
-        return new ActionState(String.format("Station %s is up", callsign), 0);
+        // broadcast message
+        final var stationUpMsg = Component
+                .literal(String.format("Radio station %s is on the air! ", station.getCallsign()))
+                .withStyle(ChatFormatting.GREEN);
+        final var stationTuneCmd = String.format("/radio tune start %s", station.getCallsign());
+        final var stationTuneinMsg = ChatUtil.clickableLink("Click Here to Tune In", stationTuneCmd);
+        final var broadcastCmp = stationUpMsg.append(stationTuneinMsg);
+        RadiosSimpleVoiceRadio.SERVER.getPlayerList().broadcastSystemMessage(broadcastCmp, false);
+
+        return new ActionResult(String.format("Station %s is up", callsign), 0);
     }
 
     /**
@@ -111,26 +146,32 @@ public class ActionsStation {
      * @param callsign     Callsign of radio station to bring down
      * @return ActionState about success
      */
-    public static ActionState stationDown(RSVRPlayer invokePlayer, String callsign) {
+    public static ActionResult stationDown(RSVRPlayer invokePlayer, String callsign) {
         final var station = PersistentState.getSingleton().getStation(callsign);
         if (station == null) {
-            return new ActionState(String.format("Station %s does not exist", callsign), 1);
+            return new ActionResult(String.format("Station %s does not exist", callsign), 1);
         }
 
         // validate permissions
         if (!Permissions.canOperateOnStation(station, invokePlayer)) {
-            return new ActionState("You do not have permission to operate this station",
+            return new ActionResult("You do not have permission to operate this station",
                     1);
         }
 
         if (!station.isUp()) {
             // station is already down
-            return new ActionState("Station is already down",
+            return new ActionResult("Station is already down",
                     1);
         }
 
         station.bringDown();
 
-        return new ActionState(String.format("Station %s is down", callsign), 0);
+        // broadcast message
+        final var broadcastCmp = Component
+                .literal(String.format("Radio station %s has gone off air", station.getCallsign()))
+                .withStyle(ChatFormatting.RED);
+        RadiosSimpleVoiceRadio.SERVER.getPlayerList().broadcastSystemMessage(broadcastCmp, false);
+
+        return new ActionResult(String.format("Station %s is down", callsign), 0);
     }
 }

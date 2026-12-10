@@ -17,15 +17,22 @@ public class CLIStation {
     private static final LiteralArgumentBuilder<CommandSourceStack> CMD_STATION_DOWN = Commands.literal("down");
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        // CMD: radio station list
+        // CMD: radio station list [up]
         var cmdStationList = CLICommon.CMD_TOP.then(CMD_STATION.then(CMD_STATION_LIST.executes(context -> {
             final var player = CLICommon.getRSVRPlayerOrFail(context);
             if (player == null) {
                 return -1;
             }
 
-            return ActionsStation.stationList().printToConsole(context.getSource());
-        })));
+            return ActionsStation.stationList(false).printToConsole(context.getSource());
+        }).then(CMD_STATION_UP.executes(context -> {
+            final var player = CLICommon.getRSVRPlayerOrFail(context);
+            if (player == null) {
+                return -1;
+            }
+
+            return ActionsStation.stationList(true).printToConsole(context.getSource());
+        }))));
         dispatcher.register(cmdStationList);
 
         // CMD: radio station add <callsign>

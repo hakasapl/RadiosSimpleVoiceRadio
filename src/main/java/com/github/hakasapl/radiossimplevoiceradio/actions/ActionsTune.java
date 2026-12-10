@@ -1,7 +1,7 @@
 package com.github.hakasapl.radiossimplevoiceradio.actions;
 
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
-import com.github.hakasapl.radiossimplevoiceradio.types.ActionState;
+import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 import com.github.hakasapl.radiossimplevoiceradio.util.StationUtil;
 
@@ -13,27 +13,27 @@ public class ActionsTune {
      * @param callsign     Callsign of radio station to tune into
      * @return ActionState about success
      */
-    public static ActionState tuneIn(RSVRPlayer invokePlayer, String callsign) {
+    public static ActionResult tuneIn(RSVRPlayer invokePlayer, String callsign) {
         final var station = PersistentState.getSingleton().getStation(callsign);
         if (station == null) {
-            return new ActionState(String.format("Station %s does not exist", callsign), 1);
+            return new ActionResult(String.format("Station %s does not exist", callsign), 1);
         }
 
         if (StationUtil.isHostingStation(invokePlayer, true)) {
             // station is down
-            return new ActionState("You cannot tune into a station while hosting one or called into one", 1);
+            return new ActionResult("You cannot tune into a station while hosting one or called into one", 1);
         }
 
         if (!station.isUp()) {
             // station is down
-            return new ActionState(String.format("Station %s is down", callsign), 1);
+            return new ActionResult(String.format("Station %s is down", callsign), 1);
         }
 
         // tune out anything they are tuned into
         tuneOutAllStations(invokePlayer);
         station.addStaticListener(invokePlayer);
 
-        return new ActionState(String.format("Tuned into station %s", callsign), 0);
+        return new ActionResult(String.format("Tuned into station %s", callsign), 0);
     }
 
     /**
@@ -42,13 +42,13 @@ public class ActionsTune {
      * @param invokePlayer player who requested this action
      * @return ActionState about success
      */
-    public static ActionState tuneOut(RSVRPlayer invokePlayer) {
+    public static ActionResult tuneOut(RSVRPlayer invokePlayer) {
         // tune out anything they are tuned into
         if (tuneOutAllStations(invokePlayer)) {
-            return new ActionState("Tuned out successfully", 0);
+            return new ActionResult("Tuned out successfully", 0);
         }
 
-        return new ActionState("You are not tuned into anything", 1);
+        return new ActionResult("You are not tuned into anything", 1);
     }
 
     /**
