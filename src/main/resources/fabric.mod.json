@@ -17,6 +17,9 @@
 		"main": [
 			"com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio"
 		],
+		"client": [
+			"com.github.hakasapl.radiossimplevoiceradio.client.RadiosSimpleVoiceRadioClient"
+		],
 		"voicechat": [
 			"com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin"
 		]
@@ -26,5 +29,6 @@
 		"minecraft": "26.3",
 		"fabric-api": "*",
 		"voicechat_api": ">=2.6.0"
-	}
+	},
+	"mixins": []
 }

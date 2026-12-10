@@ -26,6 +26,17 @@ repositories {
     mavenLocal()
 }
 
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"radios-simple-voice-radio" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${loader_version}"
