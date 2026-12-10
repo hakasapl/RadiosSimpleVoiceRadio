@@ -2,8 +2,10 @@ package com.github.hakasapl.radiossimplevoiceradio.types;
 
 import java.util.ArrayList;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin;
+import com.github.hakasapl.radiossimplevoiceradio.state.DiscChannelManager;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
@@ -21,7 +23,7 @@ public class RadioStation {
     private boolean isUp;
     private StaticAudioChannel staticChannel;
     private ArrayList<RSVRPlayer> staticListeners;
-    private ArrayList<LocationalAudioChannel> discChannels;
+    private CopyOnWriteArrayList<LocationalAudioChannel> discChannels;
     private ArrayList<RSVRPlayer> callers;
     private ArrayList<RSVRPlayer> pendingCallers;
 
@@ -33,7 +35,7 @@ public class RadioStation {
         this.isUp = false;
         this.staticChannel = null;
         this.staticListeners = new ArrayList<>();
-        this.discChannels = new ArrayList<>();
+        this.discChannels = new CopyOnWriteArrayList<>();
         this.callers = new ArrayList<>();
         this.pendingCallers = new ArrayList<>();
     }
@@ -46,7 +48,7 @@ public class RadioStation {
         this.isUp = false;
         this.staticChannel = null;
         this.staticListeners = new ArrayList<>();
-        this.discChannels = new ArrayList<>();
+        this.discChannels = new CopyOnWriteArrayList<>();
         this.callers = new ArrayList<>();
         this.pendingCallers = new ArrayList<>();
     }
@@ -83,7 +85,7 @@ public class RadioStation {
         return staticListeners;
     }
 
-    public ArrayList<LocationalAudioChannel> getDiscChannels() {
+    public CopyOnWriteArrayList<LocationalAudioChannel> getDiscChannels() {
         return discChannels;
     }
 
@@ -114,8 +116,6 @@ public class RadioStation {
         channel.addTarget(host.getVoicechatConnection());
         staticChannel = channel;
 
-        // TODO! bring up locational channels here too
-
         isUp = true;
         return true;
     }
@@ -133,10 +133,11 @@ public class RadioStation {
         this.staticChannel.flush();
         this.staticChannel = null;
 
+        DiscChannelManager.clearStationChannels(this);
         for (final var c : getDiscChannels()) {
             c.flush();
-            discChannels.remove(c);
         }
+        discChannels.clear();
 
         this.host = null;
 
@@ -236,6 +237,26 @@ public class RadioStation {
         addCaller(pendingCaller);
         delPendingCaller(pendingCaller);
         return true;
+    }
+
+    public boolean addDiscChannel(LocationalAudioChannel discChannel) {
+        if (discChannel == null || discChannels.contains(discChannel)) {
+            return false;
+        }
+
+        return discChannels.add(discChannel);
+    }
+
+    public boolean delDiscChannel(LocationalAudioChannel discChannel) {
+        if (discChannel == null) {
+            return false;
+        }
+
+        return discChannels.remove(discChannel);
+    }
+
+    public boolean isDiscChannel(LocationalAudioChannel discChannel) {
+        return discChannel != null && discChannels.contains(discChannel);
     }
 
     @Override

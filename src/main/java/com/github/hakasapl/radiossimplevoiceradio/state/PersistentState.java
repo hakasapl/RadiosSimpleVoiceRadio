@@ -1,7 +1,7 @@
 package com.github.hakasapl.radiossimplevoiceradio.state;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
@@ -28,7 +28,7 @@ public class PersistentState extends SavedData {
     //
     // INSTANCE VARS
     //
-    private List<RadioStation> stations = new ArrayList<>();
+    private CopyOnWriteArrayList<RadioStation> stations = new CopyOnWriteArrayList<>();
 
     //
     // CODEC and TYPE
@@ -92,9 +92,5 @@ public class PersistentState extends SavedData {
         }
 
         return null;
-    }
-
-    public void setStations(List<RadioStation> newStations) {
-        stations = newStations;
     }
 }

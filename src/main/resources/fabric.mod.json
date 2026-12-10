@@ -11,7 +11,7 @@
 		"sources": "https://github.com/hakasapl/RadiosSimpleVoiceRadio"
 	},
 	"license": "MIT",
-	"icon": "assets/RadiosSimpleVoiceRadio/icon.png",
+	"icon": "icon.png",
 	"environment": "*",
 	"entrypoints": {
 		"main": [
@@ -30,5 +30,7 @@
 		"fabric-api": "*",
 		"voicechat_api": ">=2.6.0"
 	},
-	"mixins": []
+	"mixins": [
+		"radios-simple-voice-radio.mixins.json"
+	]
 }

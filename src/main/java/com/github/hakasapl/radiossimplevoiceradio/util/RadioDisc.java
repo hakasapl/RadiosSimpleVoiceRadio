@@ -43,7 +43,12 @@ public class RadioDisc {
     }
 
     public static String getCallsign(ItemStack stack) {
-        return getCustomData(stack).getString(TAG_CALLSIGN).get();
+        final var tag = getCustomData(stack);
+        if (!tag.contains(TAG_CALLSIGN)) {
+            return null;
+        }
+
+        return tag.getString(TAG_CALLSIGN).get();
     }
 
     public static int getRange(ItemStack stack) {
@@ -56,8 +61,18 @@ public class RadioDisc {
     }
 
     public static void reset(ItemStack stack) {
-        stack.remove(DataComponents.CUSTOM_DATA);
-        stack.remove(DataComponents.TOOLTIP_DISPLAY);
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+            tag.remove(TAG_CALLSIGN);
+            tag.remove(TAG_RANGE);
+        });
+
+        final var display = stack.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT);
+        final var updated = display.withHidden(DataComponents.JUKEBOX_PLAYABLE, false);
+        if (updated.equals(TooltipDisplay.DEFAULT)) {
+            stack.remove(DataComponents.TOOLTIP_DISPLAY);
+        } else {
+            stack.set(DataComponents.TOOLTIP_DISPLAY, updated);
+        }
     }
 
     public static boolean isRadioDiscAt(LevelAccessor levelAccessor, BlockPos pos) {
@@ -85,6 +100,7 @@ public class RadioDisc {
     }
 
     public static void setRange(ItemStack stack, int range) {
-        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(TAG_RANGE, range));
+        final var clampedRange = Math.max(range, 1);
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(TAG_RANGE, clampedRange));
     }
 }
