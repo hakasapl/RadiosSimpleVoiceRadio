@@ -1,12 +1,19 @@
 package com.github.hakasapl.radiossimplevoiceradio.actions;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
+import com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil;
+import com.github.hakasapl.radiossimplevoiceradio.util.Permissions;
 import com.github.hakasapl.radiossimplevoiceradio.util.StationUtil;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 public class ActionsCall {
     /**
@@ -66,8 +73,13 @@ public class ActionsCall {
         }
 
         // send message to host
-        final var msgString = String.format("Incoming CallIn request from %s", invokePlayer.getUsername());
-        station.getHost().getPlayer().sendSystemMessage(Component.literal(msgString));
+        final var msgStringCmp = Component.literal(String.format("[ Incoming Call ] %s", invokePlayer.getUsername()));
+        final var callAcceptCMD = String.format("/radio call accept %s", invokePlayer.getUsername());
+        final var acceptCmp = ChatUtil.clickableLink("Accept", callAcceptCMD);
+        final var callDenyCMD = String.format("/radio call deny %s", invokePlayer.getUsername());
+        final var denyCmp = ChatUtil.clickableLink("Deny", callDenyCMD);
+        final var msgCmp = msgStringCmp.append(" ").append(acceptCmp).append(" / ").append(denyCmp);
+        ChatUtil.sendMessage(station.getHost(), msgCmp);
 
         return new ActionResult(String.format("Calling station %s...", station.getCallsign()), 0);
     }
@@ -80,21 +92,46 @@ public class ActionsCall {
      */
     public static ActionResult callOut(RSVRPlayer invokePlayer) {
         final var callerStation = StationUtil.getLiveStationByHosts(invokePlayer, true);
-        if (callerStation == null) {
+        if (callerStation == null || !callerStation.delCaller(invokePlayer)) {
             return new ActionResult("You are not currently called into a station", 1);
         }
 
-        if (!callerStation.delCaller(invokePlayer)) {
-            return new ActionResult(
-                    String.format("Unknown error calling out of station %s", callerStation.getCallsign()),
-                    1);
+        // send message
+        final var msgCmp = Component
+                .literal(String.format("%s called out of station %s", invokePlayer.getUsername(),
+                        callerStation.getCallsign()))
+                .withStyle(ChatFormatting.DARK_GRAY);
+        ChatUtil.sendMessage(callerStation.getHost(), msgCmp);
+
+        return new ActionResult(msgCmp, 0);
+    }
+
+    /**
+     * Call out of the current station called into, or end a pending callIn
+     * 
+     * @param invokePlayer player who requested this action
+     * @return ActionState about success
+     */
+    public static ActionResult callOut(RSVRPlayer invokePlayer, RSVRPlayer callEndPlayer) {
+        final var callerStation = StationUtil.getLiveStationByHosts(callEndPlayer, true);
+        if (callerStation == null || !callerStation.delCaller(callEndPlayer)) {
+            return new ActionResult("This player is not currently called into a station", 1);
         }
 
-        // send message to host
-        final var msgString = String.format("%s has called out", invokePlayer.getUsername());
-        callerStation.getHost().getPlayer().sendSystemMessage(Component.literal(msgString));
+        // check perms
+        if (!Permissions.canOperateOnStation(callerStation, invokePlayer)) {
+            return new ActionResult("You do not have permission to operate on this station", 1);
+        }
 
-        return new ActionResult(String.format("You have called out station %s", callerStation.getCallsign()), 0);
+        // send message
+        final var msgCmp = Component
+                .literal(String.format("%s called out of station %s", invokePlayer.getUsername(),
+                        callerStation.getCallsign()))
+                .withStyle(ChatFormatting.DARK_GRAY);
+        final var msgPlayerList = new ArrayList<>(Arrays.asList(callerStation.getHost(), callEndPlayer));
+        ChatUtil.sendMessageToList(msgPlayerList, msgCmp);
+
+        return new ActionResult(msgCmp, 0);
     }
 
     /**
@@ -127,11 +164,13 @@ public class ActionsCall {
                     1);
         }
 
-        // Send message to caller
-        final var msgString = String.format("You are now called into station %s", liveStation.getCallsign());
-        callerPlayer.getPlayer().sendSystemMessage(Component.literal(msgString));
+        // Send message
+        final var msgCmp = Component.literal(
+                String.format("%s called into station %s", callerPlayer.getUsername(), liveStation.getCallsign()))
+                .withStyle(ChatFormatting.DARK_GREEN);
+        ChatUtil.sendMessage(callerPlayer, msgCmp);
 
-        return new ActionResult(String.format("User %s is on the line", callerPlayer.getUsername()), 0);
+        return new ActionResult(msgCmp, 0);
     }
 
     /**
@@ -164,11 +203,13 @@ public class ActionsCall {
                     1);
         }
 
-        // Send message to caller
-        final var msgString = String.format("Your call to station %s has been denied", liveStation.getCallsign());
-        callerPlayer.getPlayer().sendSystemMessage(Component.literal(msgString));
+        // Send message
+        final var msgCmp = Component.literal(
+                String.format("%s call rejected by station %s", callerPlayer.getUsername(), liveStation.getCallsign()))
+                .withStyle(ChatFormatting.DARK_RED);
+        ChatUtil.sendMessage(callerPlayer, msgCmp);
 
-        return new ActionResult(String.format("CallIn from user %s has been denied", callerPlayer.getUsername()), 0);
+        return new ActionResult(msgCmp, 0);
     }
 
     /**
@@ -184,13 +225,31 @@ public class ActionsCall {
             return new ActionResult("You are not currently hosting any station", 1);
         }
 
-        String outMsg = "Pending Callers:\n";
-        for (var c : liveStation.getPendingCallers()) {
-            outMsg += String.format("%s\n", c.getUsername());
-        }
-        outMsg = outMsg.substring(0, outMsg.length() - 1);
+        MutableComponent headerCmp = Component
+                .literal("Pending Callers:")
+                .withStyle(ChatFormatting.YELLOW);
 
-        return new ActionResult(outMsg, 0);
+        MutableComponent outList = Component.literal("");
+        boolean atLeastOne = false;
+        for (var s : liveStation.getPendingCallers()) {
+            atLeastOne = true;
+            outList.append(Component.literal("\n"));
+
+            final var usernameCmp = Component.literal(s.getUsername());
+            final var callAcceptCMD = String.format("/radio call accept %s", s.getUsername());
+            final var acceptCmp = ChatUtil.clickableLink("Accept", callAcceptCMD);
+            final var callDenyCMD = String.format("/radio call deny %s", s.getUsername());
+            final var denyCmp = ChatUtil.clickableLink("Deny", callDenyCMD);
+
+            outList.append(usernameCmp).append(Component.literal(" ")).append(acceptCmp).append(" / ").append(denyCmp);
+        }
+
+        if (atLeastOne) {
+            outList = headerCmp.append(outList);
+            return new ActionResult(outList, 0);
+        }
+
+        return new ActionResult("There are no pending callers", 1);
     }
 
     /**
@@ -206,12 +265,28 @@ public class ActionsCall {
             return new ActionResult("You are not currently hosting any station", 1);
         }
 
-        String outMsg = "Active Callers:\n";
-        for (var c : liveStation.getCallers()) {
-            outMsg += String.format("%s\n", c.getUsername());
-        }
-        outMsg = outMsg.substring(0, outMsg.length() - 1);
+        MutableComponent headerCmp = Component
+                .literal("Live Callers:")
+                .withStyle(ChatFormatting.YELLOW);
 
-        return new ActionResult(outMsg, 0);
+        MutableComponent outList = Component.literal("");
+        boolean atLeastOne = false;
+        for (var s : liveStation.getCallers()) {
+            atLeastOne = true;
+            outList.append(Component.literal("\n"));
+
+            final var usernameCmp = Component.literal(s.getUsername());
+            final var callEndCMD = String.format("/radio call end %s", s.getUsername());
+            final var callEndCmp = ChatUtil.clickableLink("End Call", callEndCMD);
+
+            outList.append(usernameCmp).append(Component.literal(" ")).append(callEndCmp);
+        }
+
+        if (atLeastOne) {
+            outList = headerCmp.append(outList);
+            return new ActionResult(outList, 0);
+        }
+
+        return new ActionResult("There are no live callers", 1);
     }
 }

@@ -36,8 +36,12 @@ public class ActionsStation {
             atLeastOne = true;
             outList.append(Component.literal("\n"));
 
-            final var stationUpCmd = String.format("/radio tune start %s", s.getCallsign());
-            final var stationCmp = ChatUtil.clickableLink(s.getCallsign(), stationUpCmd);
+            MutableComponent stationCmp = Component.literal(s.getCallsign());
+            if (s.isUp()) {
+                // only add join link if station is up
+                final var stationUpCmd = String.format("/radio tune start %s", s.getCallsign());
+                stationCmp = ChatUtil.clickableLink(s.getCallsign(), stationUpCmd);
+            }
             final var stationOwnerCmp = Component.literal("( " + s.getOwner() + " )").withStyle(ChatFormatting.WHITE);
 
             outList.append(stationCmp).append(Component.literal(" ")).append(stationOwnerCmp);
@@ -48,8 +52,7 @@ public class ActionsStation {
             return new ActionResult(outList, 0);
         }
 
-        outList = Component.literal(onlyUp ? "There are no radio stations up" : "There are no radio stations");
-        return new ActionResult(outList, 1);
+        return new ActionResult(onlyUp ? "There are no radio stations up" : "There are no radio stations", 1);
     }
 
     /**
@@ -69,9 +72,9 @@ public class ActionsStation {
         final var saveState = PersistentState.getSingleton();
         if (saveState.addStation(newStation)) {
             return new ActionResult(String.format("Added station %s", callsign), 0);
-        } else {
-            return new ActionResult(String.format("Station %s already exists", callsign), 1);
         }
+
+        return new ActionResult(String.format("Station %s already exists", callsign), 1);
     }
 
     /**
@@ -97,9 +100,9 @@ public class ActionsStation {
 
         if (saveState.removeStation(station)) {
             return new ActionResult(String.format("Deleted station %s", callsign), 0);
-        } else {
-            return new ActionResult(String.format("Unable to remove station %s", callsign), 1);
         }
+
+        return new ActionResult(String.format("Unable to remove station %s", callsign), 1);
     }
 
     /**
@@ -109,7 +112,7 @@ public class ActionsStation {
      * @param callsign     Callsign of station to bring up
      * @return ActionState about success
      */
-    public static ActionResult stationUp(RSVRPlayer invokePlayer, String callsign) {
+    public static ActionResult stationUp(RSVRPlayer invokePlayer, String callsign, boolean broadcast) {
         final var station = PersistentState.getSingleton().getStation(callsign);
         if (station == null) {
             return new ActionResult(String.format("Station %s does not exist", callsign), 1);
@@ -127,14 +130,16 @@ public class ActionsStation {
         // Create static audio channel
         station.bringUp(invokePlayer);
 
-        // broadcast message
-        final var stationUpMsg = Component
-                .literal(String.format("Radio station %s is on the air! ", station.getCallsign()))
-                .withStyle(ChatFormatting.GREEN);
-        final var stationTuneCmd = String.format("/radio tune start %s", station.getCallsign());
-        final var stationTuneinMsg = ChatUtil.clickableLink("Click Here to Tune In", stationTuneCmd);
-        final var broadcastCmp = stationUpMsg.append(stationTuneinMsg);
-        RadiosSimpleVoiceRadio.SERVER.getPlayerList().broadcastSystemMessage(broadcastCmp, false);
+        if (broadcast) {
+            // broadcast message
+            final var stationUpMsg = Component
+                    .literal(String.format("Radio station %s is on the air! ", station.getCallsign()))
+                    .withStyle(ChatFormatting.GREEN);
+            final var stationTuneCmd = String.format("/radio tune start %s", station.getCallsign());
+            final var stationTuneinMsg = ChatUtil.clickableLink("Click Here to Tune In", stationTuneCmd);
+            final var broadcastCmp = stationUpMsg.append(stationTuneinMsg);
+            RadiosSimpleVoiceRadio.SERVER.getPlayerList().broadcastSystemMessage(broadcastCmp, false);
+        }
 
         return new ActionResult(String.format("Station %s is up", callsign), 0);
     }

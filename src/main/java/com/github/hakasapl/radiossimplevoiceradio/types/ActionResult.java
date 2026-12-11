@@ -1,6 +1,7 @@
 package com.github.hakasapl.radiossimplevoiceradio.types;
 
 import com.mojang.brigadier.Command;
+
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -12,6 +13,11 @@ public class ActionResult {
     public ActionResult() {
         message = Component.literal("");
         result = 0;
+    }
+
+    public ActionResult(int result) {
+        message = Component.literal("");
+        this.result = result;
     }
 
     public ActionResult(String message, int result) {
@@ -55,10 +61,14 @@ public class ActionResult {
     public int printToConsole(CommandSourceStack source) {
         if (getResult() == 0) {
             // success
-            source.sendSuccess(() -> getMessage(), false);
+            if (!getMessage().getString().isEmpty()) {
+                source.sendSuccess(() -> getMessage(), false);
+            }
             return Command.SINGLE_SUCCESS;
         } else {
-            source.sendFailure(getMessage());
+            if (!getMessage().getString().isEmpty()) {
+                source.sendFailure(getMessage());
+            }
             return -1;
         }
     }

@@ -1,5 +1,10 @@
 package com.github.hakasapl.radiossimplevoiceradio.util;
 
+import java.util.HashSet;
+import java.util.List;
+
+import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -15,5 +20,36 @@ public class ChatUtil {
                         .withUnderlined(true)
                         .withClickEvent(new ClickEvent.RunCommand(cmd))
                         .withHoverEvent(new HoverEvent.ShowText(Component.literal(cmd))));
+    }
+
+    public static void sendMessage(RSVRPlayer player, MutableComponent message) {
+        if (player == null || message == null) {
+            return;
+        }
+
+        player.getPlayer().sendSystemMessage(message);
+    }
+
+    public static void sendMessageToList(List<RSVRPlayer> players, MutableComponent message) {
+        if (players == null || message == null) {
+            return;
+        }
+
+        HashSet<RSVRPlayer> sentPlayers = new HashSet<>();
+        for (final var p : players) {
+            if (!sentPlayers.add(p)) {
+                continue;
+            }
+
+            sendMessage(p, message);
+        }
+    }
+
+    public static MutableComponent getErrorCmp(String msg) {
+        return Component.literal(msg).withStyle(ChatFormatting.RED);
+    }
+
+    public static MutableComponent getSuccessCmp(String msg) {
+        return Component.literal(msg).withStyle(ChatFormatting.GREEN);
     }
 }

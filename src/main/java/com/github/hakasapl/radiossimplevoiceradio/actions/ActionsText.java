@@ -57,7 +57,7 @@ public class ActionsText {
 
         // Send to host
         final var host = station.getHost().getPlayer();
-        final var msgString = String.format("[Text from \"%s\"] %s", invokePlayer.getUsername(), message);
+        final var msgString = String.format("[ Text from \"%s\" ] %s", invokePlayer.getUsername(), message);
         host.sendSystemMessage(Component.literal(msgString));
 
         return new ActionResult(String.format("Sent message to station %s", station.getCallsign()), 0);

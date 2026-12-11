@@ -41,7 +41,7 @@ public class CLICall {
         }))));
         dispatcher.register(cmdCallIn);
 
-        // CMD: radio call end
+        // CMD: radio call end [<player>]
         var cmdCallOut = CLICommon.CMD_TOP.then(CMD_CALL.then(CMD_CALLOUT.executes(context -> {
             final var player = CLICommon.getRSVRPlayerOrFail(context);
             if (player == null) {
@@ -49,7 +49,20 @@ public class CLICall {
             }
 
             return ActionsCall.callOut(player).printToConsole(context.getSource());
-        })));
+        }).then(Commands.argument("player", EntityArgument.players()).executes(context -> {
+            final var player = CLICommon.getRSVRPlayerOrFail(context);
+            if (player == null) {
+                return -1;
+            }
+
+            final var callPlayerCLI = EntityArgument.getPlayer(context, "player");
+            RSVRPlayer callPlayer = null;
+            if (callPlayerCLI != null) {
+                callPlayer = PlayerList.getPlayerByServerPlayer(callPlayerCLI);
+            }
+
+            return ActionsCall.callOut(player, callPlayer).printToConsole(context.getSource());
+        }))));
         dispatcher.register(cmdCallOut);
 
         // CMD: radio call accept <player>

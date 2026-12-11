@@ -15,6 +15,8 @@ public class CLIStation {
     private static final LiteralArgumentBuilder<CommandSourceStack> CMD_STATION_DEL = Commands.literal("del");
     private static final LiteralArgumentBuilder<CommandSourceStack> CMD_STATION_UP = Commands.literal("up");
     private static final LiteralArgumentBuilder<CommandSourceStack> CMD_STATION_DOWN = Commands.literal("down");
+    private static final LiteralArgumentBuilder<CommandSourceStack> CMD_STATION_UP_BROADCAST = Commands
+            .literal("broadcast");
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         // CMD: radio station list [up]
@@ -61,7 +63,7 @@ public class CLIStation {
                 }))));
         dispatcher.register(cmdStationDel);
 
-        // CMD: radio station up <callsign>
+        // CMD: radio station up <callsign> [broadcast]
         var cmdStationUp = CLICommon.CMD_TOP.then(CMD_STATION.then(
                 CMD_STATION_UP.then(Commands.argument("callsign", StringArgumentType.string()).executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
@@ -70,8 +72,16 @@ public class CLIStation {
                     }
 
                     final var callsign = StringArgumentType.getString(context, "callsign");
-                    return ActionsStation.stationUp(player, callsign).printToConsole(context.getSource());
-                }))));
+                    return ActionsStation.stationUp(player, callsign, false).printToConsole(context.getSource());
+                }).then(CMD_STATION_UP_BROADCAST.executes(context -> {
+                    final var player = CLICommon.getRSVRPlayerOrFail(context);
+                    if (player == null) {
+                        return -1;
+                    }
+
+                    final var callsign = StringArgumentType.getString(context, "callsign");
+                    return ActionsStation.stationUp(player, callsign, true).printToConsole(context.getSource());
+                })))));
         dispatcher.register(cmdStationUp);
 
         // CMD: radio station down <callsign>

@@ -46,6 +46,11 @@ public class RSVRPlayer {
         return false;
     }
 
+    @Override
+    public int hashCode() {
+        return uuid.hashCode();
+    }
+
     public VoicechatConnection getVoicechatConnection() {
         return vc;
     }
