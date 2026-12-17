@@ -5,6 +5,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin;
+import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
 import com.github.hakasapl.radiossimplevoiceradio.state.DiscChannelManager;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -126,6 +127,11 @@ public class RadioStation {
             return false;
         }
 
+        // tell everyone who was listening we are going down
+        for (final var listener : this.staticListeners) {
+            RadioNetworking.syncTunedState(listener, null);
+        }
+
         this.callers.clear();
 
         this.staticChannel.clearTargets();
@@ -153,6 +159,7 @@ public class RadioStation {
 
         if (staticListeners.add(newListener)) {
             getStaticChannel().addTarget(newListener.getVoicechatConnection());
+            RadioNetworking.syncTunedState(newListener, callsign);
             return true;
         }
 
@@ -167,6 +174,7 @@ public class RadioStation {
 
         if (staticListeners.remove(oldListener)) {
             getStaticChannel().removeTarget(oldListener.getVoicechatConnection());
+            RadioNetworking.syncTunedState(oldListener, null);
             return true;
         }
 

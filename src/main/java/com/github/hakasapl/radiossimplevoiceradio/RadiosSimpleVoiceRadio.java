@@ -3,11 +3,14 @@ package com.github.hakasapl.radiossimplevoiceradio;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
 
 public class RadiosSimpleVoiceRadio implements ModInitializer {
 
@@ -35,6 +38,13 @@ public class RadiosSimpleVoiceRadio implements ModInitializer {
 			com.github.hakasapl.radiossimplevoiceradio.cli.CLIText.registerCommands(dispatcher);
 			com.github.hakasapl.radiossimplevoiceradio.cli.CLITune.registerCommands(dispatcher);
 		});
+
+		// Register Networking
+		RadioNetworking.register();
+
+		// Resync the tuned state when a player's play connection is established
+		ServerPlayConnectionEvents.JOIN
+				.register((handler, sender, server) -> RadioNetworking.resyncTunedState(handler.player));
 
 		LOGGER.info("Radio's Simple Voice Radio mod initialized!");
 	}
