@@ -101,7 +101,11 @@ public class ActionsCall {
                 .literal(String.format("%s called out of station %s", invokePlayer.getUsername(),
                         callerStation.getCallsign()))
                 .withStyle(ChatFormatting.DARK_GRAY);
-        ChatUtil.sendMessage(callerStation.getHost(), msgCmp);
+
+        // only notify the host directly if they are a different player
+        if (!callerStation.getHost().equals(invokePlayer)) {
+            ChatUtil.sendMessage(callerStation.getHost(), msgCmp);
+        }
 
         return new ActionResult(msgCmp, 0);
     }
@@ -129,6 +133,9 @@ public class ActionsCall {
                         callerStation.getCallsign()))
                 .withStyle(ChatFormatting.DARK_GRAY);
         final var msgPlayerList = new ArrayList<>(Arrays.asList(callerStation.getHost(), callEndPlayer));
+
+        // exclude them from the direct send to avoid a duplicate
+        msgPlayerList.remove(invokePlayer);
         ChatUtil.sendMessageToList(msgPlayerList, msgCmp);
 
         return new ActionResult(msgCmp, 0);
