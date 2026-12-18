@@ -20,18 +20,18 @@ public class ActionsDisc {
         final var player = invokePlayer.getPlayer();
         final var stack = (player == null) ? null : player.getMainHandItem();
         if (stack == null || stack.isEmpty() || !stack.has(DataComponents.JUKEBOX_PLAYABLE)) {
-            return new ActionResult(Component.translatable("radios.simple_voice_radio.disc.not_music_disc"), 1);
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.not_music_disc"), 1);
         }
 
         final var station = PersistentState.getSingleton().getStation(callsign);
         if (station == null) {
-            return new ActionResult(Component.translatable("radios.simple_voice_radio.error.station_missing", callsign),
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.station_missing", callsign),
                     1);
         }
 
         // Burn the disk! BURN IT WITH FIRE!!
         RadioDisc.burn(stack, station);
-        return new ActionResult(Component.translatable("radios.simple_voice_radio.disc.burn_success", callsign), 0);
+        return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.burn_success", callsign), 0);
     }
 
     /**
@@ -44,15 +44,15 @@ public class ActionsDisc {
         final var player = invokePlayer.getPlayer();
         final var stack = (player == null) ? null : player.getMainHandItem();
         if (stack == null || stack.isEmpty() || !stack.has(DataComponents.JUKEBOX_PLAYABLE)) {
-            return new ActionResult(Component.translatable("radios.simple_voice_radio.disc.not_music_disc"), 1);
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.not_music_disc"), 1);
         }
 
         if (!RadioDisc.isRadioDisc(stack)) {
-            return new ActionResult(Component.translatable("radios.simple_voice_radio.disc.not_radio_disc"), 1);
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.not_radio_disc"), 1);
         }
 
         RadioDisc.reset(stack);
-        return new ActionResult(Component.translatable("radios.simple_voice_radio.disc.reset_success"), 0);
+        return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.reset_success"), 0);
     }
 
     /**
@@ -66,14 +66,14 @@ public class ActionsDisc {
         final var player = invokePlayer.getPlayer();
         final var stack = (player == null) ? null : player.getMainHandItem();
         if (stack == null || stack.isEmpty() || !stack.has(DataComponents.JUKEBOX_PLAYABLE)) {
-            return new ActionResult(Component.translatable("radios.simple_voice_radio.disc.not_music_disc"), 1);
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.not_music_disc"), 1);
         }
 
         if (!RadioDisc.isRadioDisc(stack)) {
-            return new ActionResult(Component.translatable("radios.simple_voice_radio.disc.not_radio_disc"), 1);
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.not_radio_disc"), 1);
         }
 
         RadioDisc.setRange(stack, range);
-        return new ActionResult(Component.translatable("radios.simple_voice_radio.disc.range_success", range), 0);
+        return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.range_success", range), 0);
     }
 }

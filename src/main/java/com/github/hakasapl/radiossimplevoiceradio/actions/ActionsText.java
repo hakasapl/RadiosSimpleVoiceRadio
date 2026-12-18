@@ -19,7 +19,7 @@ public class ActionsText {
     public static ActionResult textIn(RSVRPlayer invokePlayer, String message) {
         final var listeningStation = StationUtil.getTunedInStation(invokePlayer);
         if (listeningStation == null) {
-            return new ActionResult(Component.translatable("radios.simple_voice_radio.error.not_tuned_in"), 1);
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.not_tuned_in"), 1);
         }
 
         return textIn(invokePlayer, message, listeningStation);
@@ -48,21 +48,21 @@ public class ActionsText {
      */
     private static ActionResult textIn(RSVRPlayer invokePlayer, String message, RadioStation station) {
         if (station == null) {
-            return new ActionResult(Component.translatable("radios.simple_voice_radio.text.in_not_found"), 1);
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.text.in_not_found"), 1);
         }
 
         if (!station.isUp()) {
-            return new ActionResult(Component.translatable("radios.simple_voice_radio.error.station_down",
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.station_down",
                     station.getCallsign()), 1);
         }
 
         // Send to host
         final var host = station.getHost().getPlayer();
-        final var msgCmp = Component.translatable("radios.simple_voice_radio.text.incoming",
+        final var msgCmp = Component.translatable("radios_simple_voice_radio.text.incoming",
                 invokePlayer.getUsername(), message);
         host.sendSystemMessage(msgCmp);
 
-        return new ActionResult(Component.translatable("radios.simple_voice_radio.text.in_success",
+        return new ActionResult(Component.translatable("radios_simple_voice_radio.text.in_success",
                 station.getCallsign()), 0);
     }
 }

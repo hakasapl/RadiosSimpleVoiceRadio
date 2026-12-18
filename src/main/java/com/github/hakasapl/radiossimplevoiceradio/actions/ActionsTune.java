@@ -18,18 +18,18 @@ public class ActionsTune {
     public static ActionResult tuneIn(RSVRPlayer invokePlayer, String callsign) {
         final var station = PersistentState.getSingleton().getStation(callsign);
         if (station == null) {
-            return new ActionResult(Component.translatable("radios.simple_voice_radio.error.station_missing", callsign),
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.station_missing", callsign),
                     1);
         }
 
         if (StationUtil.isHostingStation(invokePlayer, true)) {
             // station is down
-            return new ActionResult(Component.translatable("radios.simple_voice_radio.tune.in_hosting"), 1);
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.tune.in_hosting"), 1);
         }
 
         if (!station.isUp()) {
             // station is down
-            return new ActionResult(Component.translatable("radios.simple_voice_radio.error.station_down", callsign),
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.station_down", callsign),
                     1);
         }
 
@@ -37,7 +37,7 @@ public class ActionsTune {
         tuneOutAllStations(invokePlayer);
         station.addStaticListener(invokePlayer);
 
-        return new ActionResult(Component.translatable("radios.simple_voice_radio.tune.in_success", callsign), 0);
+        return new ActionResult(Component.translatable("radios_simple_voice_radio.tune.in_success", callsign), 0);
     }
 
     /**
@@ -49,10 +49,10 @@ public class ActionsTune {
     public static ActionResult tuneOut(RSVRPlayer invokePlayer) {
         // tune out anything they are tuned into
         if (tuneOutAllStations(invokePlayer)) {
-            return new ActionResult(Component.translatable("radios.simple_voice_radio.tune.out_success"), 0);
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.tune.out_success"), 0);
         }
 
-        return new ActionResult(Component.translatable("radios.simple_voice_radio.tune.out_nothing"), 1);
+        return new ActionResult(Component.translatable("radios_simple_voice_radio.tune.out_nothing"), 1);
     }
 
     /**
