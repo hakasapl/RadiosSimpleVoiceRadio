@@ -117,6 +117,8 @@ public class RadioStation {
         channel.addTarget(host.getVoicechatConnection());
         staticChannel = channel;
 
+        RadioNetworking.syncHostState(host, getCallsign());
+
         isUp = true;
         return true;
     }
@@ -132,6 +134,11 @@ public class RadioStation {
             RadioNetworking.syncTunedState(listener, null);
         }
 
+        // tell everyone who was called in they are no longer hosting
+        for (final var caller : this.callers) {
+            RadioNetworking.syncHostState(caller, null);
+        }
+
         this.callers.clear();
 
         this.staticChannel.clearTargets();
@@ -145,6 +152,9 @@ public class RadioStation {
         }
         discChannels.clear();
 
+        // must notify the host before nulling it out, since the sync
+        // method is a no-op for a null player
+        RadioNetworking.syncHostState(host, null);
         this.host = null;
 
         isUp = false;
@@ -197,7 +207,12 @@ public class RadioStation {
 
         // if result is false that's fine, they were already tuned in
         addStaticListener(newCaller);
-        return callers.add(newCaller);
+        if (callers.add(newCaller)) {
+            RadioNetworking.syncHostState(newCaller, getCallsign());
+            return true;
+        }
+
+        return false;
     }
 
     public boolean delCaller(RSVRPlayer oldCaller) {
@@ -205,8 +220,15 @@ public class RadioStation {
             return false;
         }
 
-        delStaticListener(oldCaller);
-        return callers.remove(oldCaller);
+        // we DO NOT remove their static listener here since they should stay as a tuner
+        // after hanging up
+        // delStaticListener(oldCaller);
+        if (callers.remove(oldCaller)) {
+            RadioNetworking.syncHostState(oldCaller, null);
+            return true;
+        }
+
+        return false;
     }
 
     public boolean isCaller(RSVRPlayer caller) {

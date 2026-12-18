@@ -16,15 +16,16 @@ public class RadioHudIndicator {
     private static final int CALLSIGN_Y = 22;
     private static final int COLOR_CALLSIGN = 0xFFFFFFFF;
 
-    private static final Identifier ICON_TEXTURE = RadiosSimpleVoiceRadio.id("textures/hud/radio.png");
+    private static final Identifier RADIO_TEXTURE = RadiosSimpleVoiceRadio.id("textures/hud/radio.png");
+
+    private static final Identifier TOWER_TEXTURE = RadiosSimpleVoiceRadio.id("textures/hud/host.png");
 
     private RadioHudIndicator() {
     }
 
     public static void render(GuiGraphicsExtractor context, DeltaTracker tickCounter) {
-        final String callsign = RadioClientState.getTunedCallsign();
-        if (callsign.isEmpty()) {
-            // not tuned in, draw nothing
+        if (!RadioClientState.isHosting() && !RadioClientState.isTunedIn()) {
+            // nothing to draw
             return;
         }
 
@@ -37,9 +38,13 @@ public class RadioHudIndicator {
         // mod icon, centered near the top
         final int iconX = x + (BOX_SIZE - ICON_SIZE) / 2;
         final int iconY = y + ICON_TOP_PAD;
-        context.blit(ICON_TEXTURE, iconX, iconY, iconX + ICON_SIZE, iconY + ICON_SIZE, 0, 1, 0, 1);
+
+        final var texture = RadioClientState.isHosting() ? TOWER_TEXTURE : RADIO_TEXTURE;
+        context.blit(texture, iconX, iconY, iconX + ICON_SIZE, iconY + ICON_SIZE, 0, 1, 0, 1);
 
         // callsign, centered under the icon
+        final var callsign = RadioClientState.isHosting() ? RadioClientState.getHostCallsign()
+                : RadioClientState.getTunedCallsign();
         context.centeredText(mc.font, callsign, x + BOX_SIZE / 2, y + CALLSIGN_Y, COLOR_CALLSIGN);
     }
 }

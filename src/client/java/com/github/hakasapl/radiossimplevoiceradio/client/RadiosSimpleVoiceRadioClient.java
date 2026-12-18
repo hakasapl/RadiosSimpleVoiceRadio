@@ -10,12 +10,13 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 public class RadiosSimpleVoiceRadioClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
-        // Receive the tuned-state sync from the server
+        // Receive the tuned-state and host state from server
         ClientPlayNetworking.registerGlobalReceiver(RadioNetworking.TUNED_STATE,
                 (payload, context) -> RadioClientState.setTunedCallsign(payload.callsign()));
+        ClientPlayNetworking.registerGlobalReceiver(RadioNetworking.HOST_STATE,
+                (payload, context) -> RadioClientState.setHostCallsign(payload.callsign()));
 
-        // Register the tuned-in indicator after the hotbar element, so it
-        // inherits the hotbar's render condition (hidden while F1 is held)
+        // register renderer
         HudElementRegistry.attachElementAfter(
                 VanillaHudElements.HOTBAR,
                 RadiosSimpleVoiceRadio.id("tuned_indicator"),

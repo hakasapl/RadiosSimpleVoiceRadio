@@ -15,7 +15,6 @@ This project uses a locally hosted AI server that runs the `QWEN3.8-27B` model. 
 ## Credits
 
 * [Radio_Iron](https://namemc.com/profile/Radio_Iron.1) - The initial design spec of this mod was made by Radio_Iron
-* [Mod Icon](https://icon-sets.iconify.design/emojione-v1/?icon-filter=minecraft+radio&query=minecraft+radio&search-page=1) by Emoji One
 * [AudioPlayer](https://github.com/henkelmax/audio-player) by HenkelMax - This mod was used as a reference for several features of RSVR
 * [Simple Voice Chat](https://github.com/henkelmax/simple-voice-chat) by HenkelMax - Of course none of this is possible without SVC
 * [Fabric Project](https://github.com/FabricMC) - The modloader and API I use that facilitates everything

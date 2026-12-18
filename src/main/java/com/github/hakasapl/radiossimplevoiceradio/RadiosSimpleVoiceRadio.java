@@ -45,6 +45,8 @@ public class RadiosSimpleVoiceRadio implements ModInitializer {
 		// Resync the tuned state when a player's play connection is established
 		ServerPlayConnectionEvents.JOIN
 				.register((handler, sender, server) -> RadioNetworking.resyncTunedState(handler.player));
+		ServerPlayConnectionEvents.JOIN
+				.register((handler, sender, server) -> RadioNetworking.resyncHostState(handler.player));
 
 		LOGGER.info("Radio's Simple Voice Radio mod initialized!");
 	}

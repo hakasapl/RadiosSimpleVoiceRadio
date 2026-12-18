@@ -10,11 +10,14 @@ import net.minecraft.server.level.ServerPlayer;
 
 public class RadioNetworking {
 
+    public static final CustomPacketPayload.Type<HostStatePayload> HOST_STATE = new CustomPacketPayload.Type<>(
+            RadiosSimpleVoiceRadio.id("host_state"));
     public static final CustomPacketPayload.Type<TunedStatePayload> TUNED_STATE = new CustomPacketPayload.Type<>(
             RadiosSimpleVoiceRadio.id("tuned_state"));
 
     public static void register() {
         // server -> client
+        PayloadTypeRegistry.clientboundPlay().register(HOST_STATE, HostStatePayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TUNED_STATE, TunedStatePayload.STREAM_CODEC);
     }
 
@@ -44,5 +47,31 @@ public class RadioNetworking {
 
         // not tuned into anything
         ServerPlayNetworking.send(player, new TunedStatePayload(""));
+    }
+
+    public static void syncHostState(RSVRPlayer player, String callsign) {
+        if (player == null || player.getPlayer() == null) {
+            return;
+        }
+
+        final String cs = callsign == null ? "" : callsign;
+        ServerPlayNetworking.send(player.getPlayer(), new HostStatePayload(cs));
+    }
+
+    public static void resyncHostState(ServerPlayer player) {
+        final var state = PersistentState.getSingleton();
+        if (state == null) {
+            return;
+        }
+
+        for (final var station : state.getStations()) {
+            if (station.isUp() && station.getHost().getPlayer().equals(player)) {
+                syncHostState(station.getHost(), station.getCallsign());
+                return;
+            }
+        }
+
+        // not hosting anything
+        ServerPlayNetworking.send(player, new HostStatePayload(""));
     }
 }
