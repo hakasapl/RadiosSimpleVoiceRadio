@@ -21,8 +21,7 @@ public class CLICommon {
         final var rsvrPlayer = PlayerList.getPlayerByServerPlayer(player);
         if (rsvrPlayer == null) {
             context.getSource().sendFailure(
-                    Component.literal(
-                            "You cannot run this command without a SimpleVoiceChat connection or before RSVR has fully initialized"));
+                    Component.translatable("radios.simple_voice_radio.error.no_voicechat"));
             return null;
         }
 

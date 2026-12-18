@@ -13,8 +13,12 @@ import net.minecraft.network.chat.MutableComponent;
 
 public class ChatUtil {
     public static MutableComponent clickableLink(String text, String command) {
+        return clickableLink(Component.literal(text), command);
+    }
+
+    public static MutableComponent clickableLink(Component text, String command) {
         final String cmd = command.startsWith("/") ? command : "/" + command;
-        return Component.literal(text)
+        return text.copy()
                 .withStyle(style -> style
                         .withColor(ChatFormatting.AQUA)
                         .withUnderlined(true)

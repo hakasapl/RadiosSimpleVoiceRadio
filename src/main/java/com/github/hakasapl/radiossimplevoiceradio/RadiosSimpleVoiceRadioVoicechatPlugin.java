@@ -187,7 +187,7 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
 
         if (player.getPlayer() instanceof net.minecraft.server.level.ServerPlayer mcPlayer) {
             mcPlayer.sendSystemMessage(
-                    Component.literal("You cannot join a group while hosting a radio station."));
+                    Component.translatable("radios.simple_voice_radio.error.group_while_hosting"));
         }
     }
 
