@@ -24,7 +24,10 @@ public class RadioHudIndicator {
     }
 
     public static void render(GuiGraphicsExtractor context, DeltaTracker tickCounter) {
-        if (!RadioClientState.isHosting() && !RadioClientState.isTunedIn()) {
+        final var config = RadioClientConfig.get();
+        final boolean showHostIcon = RadioClientState.isHosting() && config.isShowIconWhenHosting();
+        final boolean showTunedIcon = RadioClientState.isTunedIn() && config.isShowIconWhenTunedIn();
+        if (!showHostIcon && !showTunedIcon) {
             // nothing to draw
             return;
         }
@@ -39,11 +42,12 @@ public class RadioHudIndicator {
         final int iconX = x + (BOX_SIZE - ICON_SIZE) / 2;
         final int iconY = y + ICON_TOP_PAD;
 
-        final var texture = RadioClientState.isHosting() ? TOWER_TEXTURE : RADIO_TEXTURE;
+        // hosting takes precedence over tuned-in, like before
+        final var texture = showHostIcon ? TOWER_TEXTURE : RADIO_TEXTURE;
         context.blit(texture, iconX, iconY, iconX + ICON_SIZE, iconY + ICON_SIZE, 0, 1, 0, 1);
 
         // callsign, centered under the icon
-        final var callsign = RadioClientState.isHosting() ? RadioClientState.getHostCallsign()
+        final var callsign = showHostIcon ? RadioClientState.getHostCallsign()
                 : RadioClientState.getTunedCallsign();
         context.centeredText(mc.font, callsign, x + BOX_SIZE / 2, y + CALLSIGN_Y, COLOR_CALLSIGN);
     }

@@ -10,6 +10,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 public class RadiosSimpleVoiceRadioClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        // Load the client configuration
+        RadioClientConfig.init();
+
         // Receive the tuned-state and host state from server
         ClientPlayNetworking.registerGlobalReceiver(RadioNetworking.TUNED_STATE,
                 (payload, context) -> RadioClientState.setTunedCallsign(payload.callsign()));

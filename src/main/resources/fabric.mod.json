@@ -22,6 +22,9 @@
 		],
 		"voicechat": [
 			"com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin"
+		],
+		"modmenu": [
+			"com.github.hakasapl.radiossimplevoiceradio.client.RadioModMenuIntegration"
 		]
 	},
 	"depends": {

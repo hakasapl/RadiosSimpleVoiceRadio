@@ -1,0 +1,14 @@
+package com.github.hakasapl.radiossimplevoiceradio.client;
+
+import com.terraformersmc.modmenu.api.ConfigScreenFactory;
+import com.terraformersmc.modmenu.api.ModMenuApi;
+
+import net.minecraft.client.gui.screens.Screen;
+
+public class RadioModMenuIntegration implements ModMenuApi {
+
+    @Override
+    public ConfigScreenFactory<Screen> getModConfigScreenFactory() {
+        return RadioConfigScreen::new;
+    }
+}
