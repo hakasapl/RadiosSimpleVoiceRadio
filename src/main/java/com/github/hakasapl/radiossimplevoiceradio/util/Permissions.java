@@ -7,7 +7,7 @@ import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionLevel;
 
 public class Permissions {
-    public static boolean canOperateOnStation(RadioStation station, RSVRPlayer player) {
+    public static boolean canOperateOnStation(RadioStation station, RSVRPlayer player, boolean allowHost) {
         if (station == null || player == null) {
             return false;
         }
@@ -20,7 +20,9 @@ public class Permissions {
         }
 
         // allow station owner
-        if (station.getOwnerUUID().equals(player.getUUID())) {
+        final boolean isOwner = station.getOwnerUUID().equals(player.getUUID());
+        final boolean isHost = station.isUp() && station.getHost().getUUID().equals(player.getUUID());
+        if (isOwner || (allowHost && isHost)) {
             // Only those with permissions or the station owner can delete
             return true;
         }

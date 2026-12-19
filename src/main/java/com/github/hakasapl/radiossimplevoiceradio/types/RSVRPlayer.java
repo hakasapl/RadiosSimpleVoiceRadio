@@ -46,6 +46,10 @@ public class RSVRPlayer {
         return false;
     }
 
+    public boolean isValid() {
+        return vc != null && player != null && uuid != null && username != null;
+    }
+
     @Override
     public int hashCode() {
         return uuid.hashCode();

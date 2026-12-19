@@ -147,8 +147,12 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
 
     private void onPlayerDisconnected(PlayerDisconnectedEvent event) {
         final var disconPlayer = PlayerList.getPlayerByUUID(event.getPlayerUuid());
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return;
+        }
 
-        for (final var s : PersistentState.getSingleton().getStations()) {
+        for (final var s : pState.getStations()) {
             if (!s.isUp()) {
                 // if station isn't up, nothing to do
                 continue;
@@ -161,7 +165,8 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
                 continue;
             }
 
-            s.delStaticListener(disconPlayer);
+            s.delCaller(disconPlayer);
+            s.delPendingCaller(disconPlayer);
         }
 
         // no operations can be using this object after it gets deleted here

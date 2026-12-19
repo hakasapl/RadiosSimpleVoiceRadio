@@ -34,7 +34,12 @@ public class ActionsText {
      * @return ActionState about success
      */
     public static ActionResult textIn(RSVRPlayer invokePlayer, String message, String callsign) {
-        final var station = PersistentState.getSingleton().getStation(callsign);
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_persistent_state"), 1);
+        }
+
+        final var station = pState.getStation(callsign);
         return textIn(invokePlayer, message, station);
     }
 

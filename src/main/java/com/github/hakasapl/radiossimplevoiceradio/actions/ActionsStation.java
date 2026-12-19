@@ -7,6 +7,7 @@ import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 import com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil;
 import com.github.hakasapl.radiossimplevoiceradio.util.Permissions;
+import com.github.hakasapl.radiossimplevoiceradio.util.StationUtil;
 import com.github.hakasapl.radiossimplevoiceradio.util.Validation;
 
 import net.minecraft.ChatFormatting;
@@ -20,7 +21,12 @@ public class ActionsStation {
      * @return String of stations to output (one for each line)
      */
     public static ActionResult stationList(boolean onlyUp) {
-        var stations = PersistentState.getSingleton().getStations();
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_persistent_state"), 1);
+        }
+
+        var stations = pState.getStations();
 
         MutableComponent headerCmp = Component
                 .translatable(onlyUp ? "radios_simple_voice_radio.station.list_header_up"
@@ -54,7 +60,7 @@ public class ActionsStation {
         }
 
         return new ActionResult(onlyUp ? Component.translatable("radios_simple_voice_radio.station.list_empty_up")
-                : Component.translatable("radios_simple_voice_radio.station.list_empty"), 1);
+                : Component.translatable("radios_simple_voice_radio.station.list_empty"), 0);
     }
 
     /**
@@ -72,8 +78,12 @@ public class ActionsStation {
 
         final var newStation = new RadioStation(callsign, invokePlayer.getUsername(), invokePlayer.getUUID());
 
-        final var saveState = PersistentState.getSingleton();
-        if (saveState.addStation(newStation)) {
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_persistent_state"), 1);
+        }
+
+        if (pState.addStation(newStation)) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.station.add_success", callsign),
                     0);
         }
@@ -90,19 +100,27 @@ public class ActionsStation {
      */
     public static ActionResult stationDel(RSVRPlayer invokePlayer, String callsign) {
         // get radio station
-        final var saveState = PersistentState.getSingleton();
-        var station = saveState.getStation(callsign);
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_persistent_state"), 1);
+        }
+
+        var station = pState.getStation(callsign);
         if (station == null) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.error.station_missing", callsign),
                     1);
         }
 
         // validate permissions
-        if (!Permissions.canOperateOnStation(station, invokePlayer)) {
+        if (!Permissions.canOperateOnStation(station, invokePlayer, false)) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_permission"), 1);
         }
 
-        if (saveState.removeStation(station)) {
+        if (station.isUp()) {
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.station.del_station_is_up"), 1);
+        }
+
+        if (pState.removeStation(station)) {
             return new ActionResult(
                     Component.translatable("radios_simple_voice_radio.station.delete_success", callsign),
                     0);
@@ -119,23 +137,36 @@ public class ActionsStation {
      * @return ActionState about success
      */
     public static ActionResult stationUp(RSVRPlayer invokePlayer, String callsign, boolean broadcast) {
-        final var station = PersistentState.getSingleton().getStation(callsign);
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_persistent_state"), 1);
+        }
+
+        final var station = pState.getStation(callsign);
         if (station == null) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.error.station_missing", callsign),
                     1);
         }
 
         // validate permissions
-        if (!Permissions.canOperateOnStation(station, invokePlayer)) {
+        if (!Permissions.canOperateOnStation(station, invokePlayer, false)) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_permission"), 1);
+        }
+
+        // check if hosting anything else
+        if (StationUtil.isHostingStation(invokePlayer, true)) {
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.hosting_or_calledin"), 1);
         }
 
         if (station.isUp()) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.station.up_already"), 1);
         }
 
-        // Create static audio channel
-        station.bringUp(invokePlayer);
+        // bring up station
+        if (!station.bringUp(invokePlayer)) {
+            return new ActionResult(
+                    Component.translatable("radios_simple_voice_radio.station.up_generic_fail", callsign), 1);
+        }
 
         if (broadcast) {
             // broadcast message
@@ -160,14 +191,19 @@ public class ActionsStation {
      * @return ActionState about success
      */
     public static ActionResult stationDown(RSVRPlayer invokePlayer, String callsign) {
-        final var station = PersistentState.getSingleton().getStation(callsign);
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_persistent_state"), 1);
+        }
+
+        final var station = pState.getStation(callsign);
         if (station == null) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.error.station_missing", callsign),
                     1);
         }
 
         // validate permissions
-        if (!Permissions.canOperateOnStation(station, invokePlayer)) {
+        if (!Permissions.canOperateOnStation(station, invokePlayer, true)) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_permission"), 1);
         }
 

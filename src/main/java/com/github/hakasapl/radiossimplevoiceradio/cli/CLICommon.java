@@ -2,6 +2,7 @@ package com.github.hakasapl.radiossimplevoiceradio.cli;
 
 import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
+import com.github.hakasapl.radiossimplevoiceradio.util.VoiceChatUtil;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 
@@ -13,12 +14,28 @@ public class CLICommon {
     public static final LiteralArgumentBuilder<CommandSourceStack> CMD_TOP = Commands.literal("radio");
 
     public static RSVRPlayer getRSVRPlayerOrFail(CommandContext<CommandSourceStack> context) {
-        if (context == null || context.getSource() == null || context.getSource().getPlayer() == null) {
+        if (context == null || context.getSource() == null) {
             return null;
         }
 
         final var player = context.getSource().getPlayer();
-        final var rsvrPlayer = PlayerList.getPlayerByServerPlayer(player);
+        if (player == null) {
+            context.getSource().sendFailure(
+                    Component.translatable("radios_simple_voice_radio.error.no_voicechat"));
+            return null;
+        }
+
+        var rsvrPlayer = PlayerList.getPlayerByServerPlayer(player);
+
+        // if for some reason the original player never made it in due to some race
+        // condition BS we catch up here
+        if (rsvrPlayer == null) {
+            final var connection = VoiceChatUtil.getVCFromServerPlayer(player);
+            if (connection != null && PlayerList.addPlayer(connection)) {
+                rsvrPlayer = PlayerList.getPlayerByServerPlayer(player);
+            }
+        }
+
         if (rsvrPlayer == null) {
             context.getSource().sendFailure(
                     Component.translatable("radios_simple_voice_radio.error.no_voicechat"));

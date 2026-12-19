@@ -23,7 +23,12 @@ public class ActionsDisc {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.not_music_disc"), 1);
         }
 
-        final var station = PersistentState.getSingleton().getStation(callsign);
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_persistent_state"), 1);
+        }
+
+        final var station = pState.getStation(callsign);
         if (station == null) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.error.station_missing", callsign),
                     1);
@@ -73,7 +78,7 @@ public class ActionsDisc {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.not_radio_disc"), 1);
         }
 
-        RadioDisc.setRange(stack, range);
-        return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.range_success", range), 0);
+        final var newRange = RadioDisc.setRange(stack, range);
+        return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.range_success", newRange), 0);
     }
 }

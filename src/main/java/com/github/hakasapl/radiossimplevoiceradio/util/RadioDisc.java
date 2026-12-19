@@ -110,8 +110,10 @@ public class RadioDisc {
         stack.set(DataComponents.TOOLTIP_DISPLAY, display.withHidden(DataComponents.JUKEBOX_PLAYABLE, true));
     }
 
-    public static void setRange(ItemStack stack, int range) {
-        final var clampedRange = Math.max(range, 1);
+    public static int setRange(ItemStack stack, int range) {
+        final var clampedRange = Math.clamp(range, 1, 256);
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(TAG_RANGE, clampedRange));
+
+        return clampedRange;
     }
 }

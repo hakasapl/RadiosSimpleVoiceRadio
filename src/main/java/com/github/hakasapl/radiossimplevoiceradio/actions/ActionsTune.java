@@ -16,7 +16,12 @@ public class ActionsTune {
      * @return ActionState about success
      */
     public static ActionResult tuneIn(RSVRPlayer invokePlayer, String callsign) {
-        final var station = PersistentState.getSingleton().getStation(callsign);
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_persistent_state"), 1);
+        }
+
+        final var station = pState.getStation(callsign);
         if (station == null) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.error.station_missing", callsign),
                     1);
@@ -62,8 +67,13 @@ public class ActionsTune {
      * @return true if client was tuned out of anything
      */
     private static boolean tuneOutAllStations(RSVRPlayer invokePlayer) {
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return false;
+        }
+
         boolean result = false;
-        for (final var s : PersistentState.getSingleton().getStations()) {
+        for (final var s : pState.getStations()) {
             result |= s.delStaticListener(invokePlayer);
         }
 

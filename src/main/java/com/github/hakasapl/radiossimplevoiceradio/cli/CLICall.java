@@ -101,7 +101,7 @@ public class CLICall {
                 }))));
         dispatcher.register(cmdCallDeny);
 
-        // CMD: radio call list [pending]
+        // CMD: radio call list
         var cmdCallList = CLICommon.CMD_TOP.then(CMD_CALL
                 .then(CMD_CALLLIST.executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
@@ -110,14 +110,19 @@ public class CLICall {
                     }
 
                     return ActionsCall.callList(player).printToConsole(context.getSource());
-                }).then(CMD_CALLPENDINGLIST.executes(context -> {
+                })));
+        dispatcher.register(cmdCallList);
+
+        // CMD: radio call pending
+        var cmdCallPendingList = CLICommon.CMD_TOP.then(CMD_CALL
+                .then(CMD_CALLPENDINGLIST.executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
                     if (player == null) {
                         return -1;
                     }
 
                     return ActionsCall.callPendingList(player).printToConsole(context.getSource());
-                }))));
-        dispatcher.register(cmdCallList);
+                })));
+        dispatcher.register(cmdCallPendingList);
     }
 }

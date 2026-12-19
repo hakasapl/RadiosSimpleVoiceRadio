@@ -55,7 +55,7 @@ public class StationUtil {
                 continue;
             }
 
-            if (s.isCaller(player)) {
+            if (s.isPendingCaller(player)) {
                 return true;
             }
         }
@@ -70,7 +70,12 @@ public class StationUtil {
      * @return RadioStation that the player is tuned into, or null
      */
     public static RadioStation getTunedInStation(RSVRPlayer player) {
-        for (var s : PersistentState.getSingleton().getStations()) {
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return null;
+        }
+
+        for (var s : pState.getStations()) {
             if (s.isStaticListener(player)) {
                 return s;
             }
@@ -80,7 +85,12 @@ public class StationUtil {
     }
 
     public static RadioStation getLiveStationByHosts(RSVRPlayer player, boolean checkCallers) {
-        for (var s : PersistentState.getSingleton().getStations()) {
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return null;
+        }
+
+        for (var s : pState.getStations()) {
             if (!s.isUp()) {
                 continue;
             }

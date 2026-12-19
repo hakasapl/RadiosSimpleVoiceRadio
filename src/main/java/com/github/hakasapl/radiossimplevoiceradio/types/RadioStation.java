@@ -140,6 +140,7 @@ public class RadioStation {
         }
 
         this.callers.clear();
+        this.pendingCallers.clear();
 
         this.staticChannel.clearTargets();
         this.staticListeners.clear();
@@ -264,9 +265,8 @@ public class RadioStation {
     }
 
     public boolean acceptPendingCaller(RSVRPlayer pendingCaller) {
-        addCaller(pendingCaller);
         delPendingCaller(pendingCaller);
-        return true;
+        return addCaller(pendingCaller);
     }
 
     public boolean addDiscChannel(LocationalAudioChannel discChannel) {

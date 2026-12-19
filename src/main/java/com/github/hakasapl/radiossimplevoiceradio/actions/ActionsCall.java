@@ -40,7 +40,12 @@ public class ActionsCall {
      */
     public static ActionResult callIn(RSVRPlayer invokePlayer, String callsign) {
         // get radiostation
-        final var station = PersistentState.getSingleton().getStation(callsign);
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_persistent_state"), 1);
+        }
+
+        final var station = pState.getStation(callsign);
 
         // down the line we go
         return callIn(invokePlayer, station);
@@ -57,6 +62,11 @@ public class ActionsCall {
         // check if station exists
         if (station == null) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.call.in_not_found"), 1);
+        }
+
+        if (StationUtil.isHostingStation(invokePlayer, true)) {
+            return new ActionResult(
+                    Component.translatable("radios_simple_voice_radio.call.in_elsewhere"), 1);
         }
 
         if (StationUtil.isCallPendingAnywhere(invokePlayer, station)) {
@@ -123,18 +133,22 @@ public class ActionsCall {
      */
     public static ActionResult callOut(RSVRPlayer invokePlayer, RSVRPlayer callEndPlayer) {
         final var callerStation = StationUtil.getLiveStationByHosts(callEndPlayer, true);
-        if (callerStation == null || !callerStation.delCaller(callEndPlayer)) {
+        if (callerStation == null) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.call.out_not_called_other"), 1);
         }
 
         // check perms
-        if (!Permissions.canOperateOnStation(callerStation, invokePlayer)) {
+        if (callEndPlayer.equals(invokePlayer) || !Permissions.canOperateOnStation(callerStation, invokePlayer, true)) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_permission_on"), 1);
+        }
+
+        if (!callerStation.delCaller(callEndPlayer)) {
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.call.out_not_called_other"), 1);
         }
 
         // send message
         final var msgCmp = Component
-                .translatable("radios_simple_voice_radio.call.out_success", invokePlayer.getUsername(),
+                .translatable("radios_simple_voice_radio.call.out_success", callEndPlayer.getUsername(),
                         callerStation.getCallsign())
                 .withStyle(ChatFormatting.DARK_GRAY);
         final var msgPlayerList = new ArrayList<>(Arrays.asList(callerStation.getHost(), callEndPlayer));
@@ -214,7 +228,7 @@ public class ActionsCall {
 
         // accept caller
         if (!liveStation.delPendingCaller(callerPlayer)) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.call.accept_error",
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.call.deny_error",
                     callerPlayer.getUsername()), 1);
         }
 
@@ -267,7 +281,7 @@ public class ActionsCall {
             return new ActionResult(outList, 0);
         }
 
-        return new ActionResult(Component.translatable("radios_simple_voice_radio.call.pending_empty"), 1);
+        return new ActionResult(Component.translatable("radios_simple_voice_radio.call.pending_empty"), 0);
     }
 
     /**
@@ -306,6 +320,6 @@ public class ActionsCall {
             return new ActionResult(outList, 0);
         }
 
-        return new ActionResult(Component.translatable("radios_simple_voice_radio.call.list_empty"), 1);
+        return new ActionResult(Component.translatable("radios_simple_voice_radio.call.list_empty"), 0);
     }
 }

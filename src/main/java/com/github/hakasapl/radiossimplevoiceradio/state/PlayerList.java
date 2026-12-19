@@ -14,7 +14,11 @@ public class PlayerList {
 
     public static boolean addPlayer(VoicechatConnection vc) {
         final var newPlayer = new RSVRPlayer(vc);
-        return playerList.add(newPlayer);
+        if (newPlayer.isValid()) {
+            return playerList.add(newPlayer);
+        }
+
+        return false;
     }
 
     public static boolean delPlayer(UUID player) {
