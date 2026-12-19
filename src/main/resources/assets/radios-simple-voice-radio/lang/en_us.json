@@ -43,6 +43,7 @@
     "radios_simple_voice_radio.call.out_success": "%s called out of station %s",
     "radios_simple_voice_radio.call.out_not_called": "You are not currently called into a station",
     "radios_simple_voice_radio.call.out_not_called_other": "This player is not currently called into a station",
+    "radios_simple_voice_radio.call.out_pending_success": "Your pending call to station %s has been cancelled",
     "radios_simple_voice_radio.call.accept_success": "%s called into station %s",
     "radios_simple_voice_radio.call.accept_not_pending": "Player %s is not a pending caller",
     "radios_simple_voice_radio.call.accept_error": "Unknown error accepting call from %s",

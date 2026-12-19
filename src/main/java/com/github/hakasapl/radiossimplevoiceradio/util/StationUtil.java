@@ -106,4 +106,25 @@ public class StationUtil {
 
         return null;
     }
+
+    /**
+     * Gets the station that a player has a pending call on, or null
+     * 
+     * @param player player to check
+     * @return RadioStation that the player has a pending call on, or null
+     */
+    public static RadioStation getPendingStationByCaller(RSVRPlayer player) {
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return null;
+        }
+
+        for (var s : pState.getStations()) {
+            if (s.isPendingCaller(player)) {
+                return s;
+            }
+        }
+
+        return null;
+    }
 }

@@ -1,6 +1,6 @@
 package com.github.hakasapl.radiossimplevoiceradio.state;
 
-import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.UUID;
 
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
@@ -10,15 +10,15 @@ import net.minecraft.server.level.ServerPlayer;
 
 public class PlayerList {
     // statics
-    private static ArrayList<RSVRPlayer> playerList = new ArrayList<>();
+    private static HashSet<RSVRPlayer> playerList = new HashSet<>();
 
     public static boolean addPlayer(VoicechatConnection vc) {
         final var newPlayer = new RSVRPlayer(vc);
-        if (newPlayer.isValid()) {
-            return playerList.add(newPlayer);
+        if (!newPlayer.isValid()) {
+            return false;
         }
 
-        return false;
+        return playerList.add(newPlayer);
     }
 
     public static boolean delPlayer(UUID player) {
@@ -26,7 +26,7 @@ public class PlayerList {
         return playerList.remove(oldPlayer);
     }
 
-    public static ArrayList<RSVRPlayer> getPlayerList() {
+    public static HashSet<RSVRPlayer> getPlayerList() {
         return playerList;
     }
 

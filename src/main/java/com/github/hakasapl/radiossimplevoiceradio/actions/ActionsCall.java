@@ -108,6 +108,22 @@ public class ActionsCall {
     public static ActionResult callOut(RSVRPlayer invokePlayer) {
         final var callerStation = StationUtil.getLiveStationByHosts(invokePlayer, true);
         if (callerStation == null || !callerStation.delCaller(invokePlayer)) {
+            // not a live caller - they may have a pending call they want to cancel instead
+            final var pendingStation = StationUtil.getPendingStationByCaller(invokePlayer);
+            if (pendingStation != null && pendingStation.delPendingCaller(invokePlayer)) {
+                final var pendingMsgCmp = Component
+                        .translatable("radios_simple_voice_radio.call.out_pending_success",
+                                pendingStation.getCallsign())
+                        .withStyle(ChatFormatting.DARK_GRAY);
+
+                // only notify the host directly if they are a different player
+                if (!pendingStation.getHost().equals(invokePlayer)) {
+                    ChatUtil.sendMessage(pendingStation.getHost(), pendingMsgCmp);
+                }
+
+                return new ActionResult(pendingMsgCmp, 0);
+            }
+
             return new ActionResult(Component.translatable("radios_simple_voice_radio.call.out_not_called"), 1);
         }
 
@@ -126,12 +142,17 @@ public class ActionsCall {
     }
 
     /**
-     * Call out of the current station called into, or end a pending callIn
+     * End a live caller's call into a station (pending callers are handled by callDeny)
      * 
      * @param invokePlayer player who requested this action
+     * @param callEndPlayer player to end the call of
      * @return ActionState about success
      */
     public static ActionResult callOut(RSVRPlayer invokePlayer, RSVRPlayer callEndPlayer) {
+        if (callEndPlayer == null) {
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_voicechat_player"), 1);
+        }
+
         final var callerStation = StationUtil.getLiveStationByHosts(callEndPlayer, true);
         if (callerStation == null) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.call.out_not_called_other"), 1);
