@@ -1,12 +1,16 @@
 package com.github.hakasapl.radiossimplevoiceradio.util;
 
+import java.util.List;
+
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -66,6 +70,9 @@ public class RadioDisc {
             tag.remove(TAG_RANGE);
         });
 
+        // clear any lore that was burned onto the disc
+        stack.remove(DataComponents.LORE);
+
         final var display = stack.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT);
         final var updated = display.withHidden(DataComponents.JUKEBOX_PLAYABLE, false);
         if (updated.equals(TooltipDisplay.DEFAULT)) {
@@ -93,6 +100,10 @@ public class RadioDisc {
         reset(stack);
 
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putString(TAG_CALLSIGN, station.getCallsign()));
+
+        // replace any lore with the station callsign
+        stack.set(DataComponents.LORE,
+                new ItemLore(List.of(Component.literal("Radio Station: " + station.getCallsign()))));
 
         // this will hide the default audio track from the tooltip
         final var display = stack.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT);
