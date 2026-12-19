@@ -40,7 +40,7 @@ public abstract class JukeboxSongPlayerMixin {
     private BlockPos blockPos;
 
     @Shadow
-    private static void spawnMusicParticles(LevelAccessor level, BlockPos pos) {
+    private void spawnMusicParticles(LevelAccessor level) {
     }
 
     @Inject(method = "play", at = @At("HEAD"), cancellable = true)
@@ -70,7 +70,7 @@ public abstract class JukeboxSongPlayerMixin {
                 && DiscChannelManager.isOnAir(mcLevel.dimension(), blockPos)
                 && ticksSinceSongStarted % JukeboxSongPlayer.PLAY_EVENT_INTERVAL_TICKS == 0) {
             level.gameEvent(GameEvent.JUKEBOX_PLAY, blockPos, GameEvent.Context.of(state));
-            spawnMusicParticles(level, blockPos);
+            spawnMusicParticles(level);
         }
         ticksSinceSongStarted++;
     }

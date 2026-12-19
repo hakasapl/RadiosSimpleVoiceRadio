@@ -18,9 +18,20 @@ import net.minecraft.world.level.block.state.BlockState;
 @Mixin(JukeboxBlockEntity.class)
 public abstract class JukeboxBlockEntityMixin {
 
-    @Inject(method = "tick(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/JukeboxBlockEntity;)V", at = @At("TAIL"))
-    private static void rsvr$onTick(Level level, BlockPos pos, BlockState state, JukeboxBlockEntity jukebox,
+    @Inject(method = "tickWithRecord(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/JukeboxBlockEntity;)V", at = @At("TAIL"))
+    private static void rsvr$onTickWithRecord(Level level, BlockPos pos, BlockState state, JukeboxBlockEntity jukebox,
             CallbackInfo ci) {
+        onTickHandler(level, pos, jukebox);
+    }
+
+    @Inject(method = "tickWithoutRecord(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/JukeboxBlockEntity;)V", at = @At("TAIL"))
+    private static void rsvr$onTickWithoutRecord(Level level, BlockPos pos, BlockState state,
+            JukeboxBlockEntity jukebox,
+            CallbackInfo ci) {
+        onTickHandler(level, pos, jukebox);
+    }
+
+    private static void onTickHandler(Level level, BlockPos pos, JukeboxBlockEntity jukebox) {
         if (level.isClientSide() || !(level instanceof ServerLevel serverLevel)) {
             return;
         }

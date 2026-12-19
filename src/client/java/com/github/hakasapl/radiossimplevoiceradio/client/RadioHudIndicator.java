@@ -2,7 +2,6 @@ package com.github.hakasapl.radiossimplevoiceradio.client;
 
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
@@ -23,7 +22,7 @@ public class RadioHudIndicator {
     private RadioHudIndicator() {
     }
 
-    public static void render(GuiGraphicsExtractor context, DeltaTracker tickCounter) {
+    public static void render(GuiGraphicsExtractor context) {
         final var config = RadioClientConfig.get();
         final boolean showHostIcon = RadioClientState.isHosting() && config.isShowIconWhenHosting();
         final boolean showTunedIcon = RadioClientState.isTunedIn() && config.isShowIconWhenTunedIn();

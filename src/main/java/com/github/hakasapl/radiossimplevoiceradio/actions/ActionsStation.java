@@ -178,12 +178,6 @@ public class ActionsStation {
 
         station.bringDown();
 
-        // broadcast message
-        final var broadcastCmp = Component
-                .translatable("radios_simple_voice_radio.station.down_broadcast", station.getCallsign())
-                .withStyle(ChatFormatting.RED);
-        RadiosSimpleVoiceRadio.SERVER.getPlayerList().broadcastSystemMessage(broadcastCmp, false);
-
         return new ActionResult(Component.translatable("radios_simple_voice_radio.station.down_success", callsign), 0);
     }
 }

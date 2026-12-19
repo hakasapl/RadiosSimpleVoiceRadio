@@ -1,11 +1,11 @@
 package com.github.hakasapl.radiossimplevoiceradio.cli;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsDisc;
 
@@ -18,13 +18,13 @@ public class CLIDisc {
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         // CMD: radio disc set <callsign>
         var cmdBurnDisc = CLICommon.CMD_TOP.then(CMD_DISK
-                .then(CMD_BURNDISK.then(Commands.argument("callsign", StringArgumentType.string()).executes(context -> {
+                .then(CMD_BURNDISK.then(Commands.argument("callsign", StringArgument.string()).executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
                     if (player == null) {
                         return -1;
                     }
 
-                    final var callsign = StringArgumentType.getString(context, "callsign");
+                    final var callsign = StringArgument.getString(context, "callsign");
                     return ActionsDisc.burnDisc(player, callsign).printToConsole(context.getSource());
                 }))));
         dispatcher.register(cmdBurnDisc);
@@ -43,13 +43,13 @@ public class CLIDisc {
 
         // CMD: radio disc range <range>
         var cmdRangeDisc = CLICommon.CMD_TOP.then(CMD_DISK
-                .then(CMD_RANGE.then(Commands.argument("range", IntegerArgumentType.integer()).executes(context -> {
+                .then(CMD_RANGE.then(Commands.argument("range", IntegerArgument.integer()).executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
                     if (player == null) {
                         return -1;
                     }
 
-                    final var range = IntegerArgumentType.getInteger(context, "range");
+                    final var range = IntegerArgument.getInteger(context, "range");
                     return ActionsDisc.rangeDisc(player, range).printToConsole(context.getSource());
                 }))));
         dispatcher.register(cmdRangeDisc);

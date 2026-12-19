@@ -1,10 +1,10 @@
 package com.github.hakasapl.radiossimplevoiceradio.cli;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.StringArgument;
 
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsStation;
 
@@ -39,39 +39,39 @@ public class CLIStation {
 
         // CMD: radio station add <callsign>
         var cmdStationAdd = CLICommon.CMD_TOP.then(CMD_STATION.then(
-                CMD_STATION_ADD.then(Commands.argument("callsign", StringArgumentType.string()).executes(context -> {
+                CMD_STATION_ADD.then(Commands.argument("callsign", StringArgument.string()).executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
                     if (player == null) {
                         return -1;
                     }
 
-                    final var callsign = StringArgumentType.getString(context, "callsign");
+                    final var callsign = StringArgument.getString(context, "callsign");
                     return ActionsStation.stationAdd(player, callsign).printToConsole(context.getSource());
                 }))));
         dispatcher.register(cmdStationAdd);
 
         // CMD: radio station del <callsign>
         var cmdStationDel = CLICommon.CMD_TOP.then(CMD_STATION.then(
-                CMD_STATION_DEL.then(Commands.argument("callsign", StringArgumentType.string()).executes(context -> {
+                CMD_STATION_DEL.then(Commands.argument("callsign", StringArgument.string()).executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
                     if (player == null) {
                         return -1;
                     }
 
-                    final var callsign = StringArgumentType.getString(context, "callsign");
+                    final var callsign = StringArgument.getString(context, "callsign");
                     return ActionsStation.stationDel(player, callsign).printToConsole(context.getSource());
                 }))));
         dispatcher.register(cmdStationDel);
 
         // CMD: radio station up <callsign> [broadcast]
         var cmdStationUp = CLICommon.CMD_TOP.then(CMD_STATION.then(
-                CMD_STATION_UP.then(Commands.argument("callsign", StringArgumentType.string()).executes(context -> {
+                CMD_STATION_UP.then(Commands.argument("callsign", StringArgument.string()).executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
                     if (player == null) {
                         return -1;
                     }
 
-                    final var callsign = StringArgumentType.getString(context, "callsign");
+                    final var callsign = StringArgument.getString(context, "callsign");
                     return ActionsStation.stationUp(player, callsign, false).printToConsole(context.getSource());
                 }).then(CMD_STATION_UP_BROADCAST.executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
@@ -79,20 +79,20 @@ public class CLIStation {
                         return -1;
                     }
 
-                    final var callsign = StringArgumentType.getString(context, "callsign");
+                    final var callsign = StringArgument.getString(context, "callsign");
                     return ActionsStation.stationUp(player, callsign, true).printToConsole(context.getSource());
                 })))));
         dispatcher.register(cmdStationUp);
 
         // CMD: radio station down <callsign>
         var cmdStationDown = CLICommon.CMD_TOP.then(CMD_STATION.then(
-                CMD_STATION_DOWN.then(Commands.argument("callsign", StringArgumentType.string()).executes(context -> {
+                CMD_STATION_DOWN.then(Commands.argument("callsign", StringArgument.string()).executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
                     if (player == null) {
                         return -1;
                     }
 
-                    final var callsign = StringArgumentType.getString(context, "callsign");
+                    final var callsign = StringArgument.getString(context, "callsign");
                     return ActionsStation.stationDown(player, callsign).printToConsole(context.getSource());
                 }))));
         dispatcher.register(cmdStationDown);
