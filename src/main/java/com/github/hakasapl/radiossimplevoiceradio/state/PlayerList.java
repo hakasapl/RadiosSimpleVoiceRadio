@@ -18,7 +18,25 @@ public class PlayerList {
             return false;
         }
 
+        final var oldPlayer = getPlayerByUUID(newPlayer.getUUID());
+        if (oldPlayer != null) {
+            // player already known, so replace it
+            playerList.remove(oldPlayer);
+            refreshStationConnections(oldPlayer, newPlayer);
+        }
+
         return playerList.add(newPlayer);
+    }
+
+    private static void refreshStationConnections(RSVRPlayer oldPlayer, RSVRPlayer newPlayer) {
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return;
+        }
+
+        for (final var s : pState.getStations()) {
+            s.refreshPlayerConnection(oldPlayer, newPlayer);
+        }
     }
 
     public static boolean delPlayer(UUID player) {

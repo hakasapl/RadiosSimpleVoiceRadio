@@ -201,6 +201,44 @@ public class RadioStation {
         return staticListeners.contains(listener);
     }
 
+    public boolean refreshPlayerConnection(RSVRPlayer oldPlayer, RSVRPlayer newPlayer) {
+        if (!isUp() || oldPlayer == null || newPlayer == null) {
+            return false;
+        }
+
+        final boolean present = host.equals(oldPlayer)
+                || callers.contains(oldPlayer)
+                || pendingCallers.contains(oldPlayer)
+                || staticListeners.contains(oldPlayer);
+        if (!present) {
+            return false;
+        }
+
+        // the static channel targets the host and every listener's connection
+        if (host.equals(oldPlayer) || staticListeners.contains(oldPlayer)) {
+            staticChannel.removeTarget(oldPlayer.getVoicechatConnection());
+            staticChannel.addTarget(newPlayer.getVoicechatConnection());
+        }
+
+        if (host.equals(oldPlayer)) {
+            host = newPlayer;
+        }
+
+        if (callers.remove(oldPlayer)) {
+            callers.add(newPlayer);
+        }
+
+        if (pendingCallers.remove(oldPlayer)) {
+            pendingCallers.add(newPlayer);
+        }
+
+        if (staticListeners.remove(oldPlayer)) {
+            staticListeners.add(newPlayer);
+        }
+
+        return true;
+    }
+
     private boolean addCaller(RSVRPlayer newCaller) {
         if (!isUp()) {
             return false;

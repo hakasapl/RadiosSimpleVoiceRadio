@@ -167,6 +167,7 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
 
             s.delCaller(disconPlayer);
             s.delPendingCaller(disconPlayer);
+            s.delStaticListener(disconPlayer);
         }
 
         // no operations can be using this object after it gets deleted here
