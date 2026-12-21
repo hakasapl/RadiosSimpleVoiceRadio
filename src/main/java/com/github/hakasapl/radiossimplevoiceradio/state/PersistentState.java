@@ -18,7 +18,7 @@ public class PersistentState extends SavedData {
     public static PersistentState getSingleton() {
         var server = RadiosSimpleVoiceRadio.SERVER;
         if (server == null) {
-            RadiosSimpleVoiceRadio.LOGGER.error("Unable to restore RSVR state!");
+            RadiosSimpleVoiceRadio.LOGGER.debug("RSVR state requested before the server reference was set");
             return null;
         }
 

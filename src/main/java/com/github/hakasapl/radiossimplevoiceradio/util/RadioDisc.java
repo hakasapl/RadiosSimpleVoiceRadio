@@ -29,15 +29,6 @@ public class RadioDisc {
         return (data == null) ? new CompoundTag() : data.copyTag();
     }
 
-    public static boolean isRadioDisc(CustomData customData) {
-        if (customData == null || customData.isEmpty()) {
-            return false;
-        }
-
-        final var tag = customData.copyTag();
-        return tag.contains(TAG_CALLSIGN) && !tag.getString(TAG_CALLSIGN).isEmpty();
-    }
-
     public static boolean isRadioDisc(ItemStack stack) {
         if (stack == null || stack.isEmpty() || !stack.has(DataComponents.JUKEBOX_PLAYABLE)) {
             return false;
@@ -107,7 +98,8 @@ public class RadioDisc {
 
         // replace any lore with the station callsign
         stack.set(DataComponents.LORE,
-                new ItemLore(List.of(Component.literal("Radio Station: " + station.getCallsign()))));
+                new ItemLore(List.of(Component.translatable("radios_simple_voice_radio.disc.lore.station",
+                        station.getCallsign()))));
 
         // this will hide the default audio track from the tooltip
         final var display = stack.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT);

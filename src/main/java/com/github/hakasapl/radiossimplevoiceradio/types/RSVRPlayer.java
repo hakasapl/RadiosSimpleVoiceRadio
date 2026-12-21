@@ -15,8 +15,9 @@ public class RSVRPlayer {
         this.vc = vc;
 
         // find player
-        if (this.vc != null && vc.getPlayer().getPlayer() instanceof ServerPlayer) {
-            this.player = (ServerPlayer) vc.getPlayer().getPlayer();
+        final var vcPlayer = (this.vc == null) ? null : this.vc.getPlayer();
+        if (vcPlayer != null && vcPlayer.getPlayer() instanceof ServerPlayer serverPlayer) {
+            this.player = serverPlayer;
         }
 
         if (this.player != null) {
@@ -36,9 +37,11 @@ public class RSVRPlayer {
             return false;
         }
 
-        // we consider radio stations equal on callsign only, other vars are irrelevant
-        RSVRPlayer player = (RSVRPlayer) o;
-        if (player.getUUID().equals(this.getUUID())) {
+        // players are considered equal on UUID only, other vars are irrelevant;
+        // a null UUID means "not a valid player", which is never equal to anything
+        RSVRPlayer other = (RSVRPlayer) o;
+        final var otherUuid = other.getUUID();
+        if (otherUuid != null && otherUuid.equals(this.uuid)) {
             return true;
         }
 
@@ -52,7 +55,7 @@ public class RSVRPlayer {
 
     @Override
     public int hashCode() {
-        return uuid.hashCode();
+        return (uuid == null) ? 0 : uuid.hashCode();
     }
 
     public VoicechatConnection getVoicechatConnection() {

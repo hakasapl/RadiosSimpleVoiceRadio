@@ -21,7 +21,7 @@ public class CLICommon {
         final var player = context.getSource().getPlayer();
         if (player == null) {
             context.getSource().sendFailure(
-                    Component.translatable("radios_simple_voice_radio.error.no_voicechat"));
+                    Component.translatable("radios_simple_voice_radio.error.player_only"));
             return null;
         }
 

@@ -3,8 +3,10 @@ package com.github.hakasapl.radiossimplevoiceradio.mixin;
 import java.util.OptionalInt;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -12,6 +14,7 @@ import com.github.hakasapl.radiossimplevoiceradio.state.DiscChannelManager;
 import com.github.hakasapl.radiossimplevoiceradio.util.RadioDisc;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
@@ -21,10 +24,22 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.storage.ValueInput;
 
 @Mixin(JukeboxBlockEntity.class)
 public abstract class JukeboxBlockEntityMixin {
+
+    @Unique
+    private boolean rsvr$removedSilent;
+
+    @Inject(method = "preRemoveSideEffects", at = @At("HEAD"))
+    private void rsvr$onPreRemoveSideEffects(BlockPos pos, BlockState state, CallbackInfo ci) {
+        final JukeboxBlockEntity self = (JukeboxBlockEntity) (Object) this;
+        final var level = self.getLevel();
+        rsvr$removedSilent = level == null || level.isClientSide()
+                || RadioDisc.isRadioDisc(self.getTheItem());
+    }
 
     @Inject(method = "tickWithRecord(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/JukeboxBlockEntity;)V", at = @At("TAIL"))
     private static void rsvr$onTickWithRecord(Level level, BlockPos pos, BlockState state, JukeboxBlockEntity jukebox,
@@ -121,5 +136,20 @@ public abstract class JukeboxBlockEntityMixin {
             return OptionalInt.of(k);
         }
         return OptionalInt.empty();
+    }
+
+    @Redirect(method = "setRemoved", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;gameEvent(Lnet/minecraft/core/Holder;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/gameevent/GameEvent$Context;)V"))
+    private void rsvr$setRemovedGameEvent(Level level, Holder<GameEvent> event, BlockPos pos,
+            GameEvent.Context context) {
+        if (!rsvr$removedSilent) {
+            level.gameEvent(event, pos, context);
+        }
+    }
+
+    @Redirect(method = "setRemoved", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;levelEvent(ILnet/minecraft/core/BlockPos;I)V"))
+    private void rsvr$setRemovedLevelEvent(Level level, int id, BlockPos pos, int data) {
+        if (!rsvr$removedSilent) {
+            level.levelEvent(id, pos, data);
+        }
     }
 }
