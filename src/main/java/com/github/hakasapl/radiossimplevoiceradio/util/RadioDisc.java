@@ -2,6 +2,7 @@ package com.github.hakasapl.radiossimplevoiceradio.util;
 
 import java.util.List;
 
+import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 
 import net.minecraft.core.BlockPos;
@@ -53,6 +54,17 @@ public class RadioDisc {
         }
 
         return tag.getString(TAG_CALLSIGN).get();
+    }
+
+    public static boolean isStationUp(ItemStack stack) {
+        final var state = PersistentState.getSingleton();
+        if (state == null) {
+            // state not available (server still starting up); do not block playback
+            return true;
+        }
+
+        final var station = state.getStation(getCallsign(stack));
+        return station != null && station.isUp();
     }
 
     public static int getRange(ItemStack stack) {

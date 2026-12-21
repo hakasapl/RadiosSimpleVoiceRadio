@@ -72,23 +72,29 @@ public abstract class JukeboxSongPlayerMixin {
             level.gameEvent(GameEvent.JUKEBOX_PLAY, blockPos, GameEvent.Context.of(state));
             spawnMusicParticles(level);
         }
-        ticksSinceSongStarted++;
+
+        final int songLengthTicks = (this.song == null) ? 0 : this.song.value().lengthInTicks();
+        if (ticksSinceSongStarted >= songLengthTicks) {
+            ticksSinceSongStarted = 0L;
+        } else {
+            ticksSinceSongStarted++;
+        }
     }
 
     @Inject(method = "stop", at = @At("HEAD"), cancellable = true)
     private void rsvr$stop(LevelAccessor level, BlockState state, CallbackInfo ci) {
         if (this.song == null) {
-            // nothign playing
+            // nothing playing
             return;
         }
 
-        if (!(level instanceof Level mcLevel)
-                || !DiscChannelManager.isOnAir(mcLevel.dimension(), blockPos)) {
+        final boolean onAir = level instanceof Level mcLevel
+                && DiscChannelManager.isOnAir(mcLevel.dimension(), blockPos);
+        if (!RadioDisc.isRadioDiscAt(level, blockPos) && !onAir) {
             // regular disk, vanilla behavior
             return;
         }
 
-        // stop logic for radio discs
         ci.cancel();
         this.song = null;
         this.ticksSinceSongStarted = 0L;
