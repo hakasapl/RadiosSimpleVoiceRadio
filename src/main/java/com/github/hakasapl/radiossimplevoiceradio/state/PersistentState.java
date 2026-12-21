@@ -50,7 +50,13 @@ public class PersistentState extends SavedData {
 
     public PersistentState(List<RadioStation> stations) {
         this.stations.clear();
-        this.stations.addAll(stations);
+        for (final var station : stations) {
+            // ignore corrupt stations (no UUID)
+            if (station.getOwnerUUID() == null) {
+                continue;
+            }
+            this.stations.add(station);
+        }
     }
 
     public List<RadioStation> getStations() {

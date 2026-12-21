@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
 import com.github.hakasapl.radiossimplevoiceradio.state.DiscChannelManager;
@@ -32,19 +33,6 @@ public class RadioStation {
         this.callsign = callsign;
         this.owner = owner;
         this.ownerUUID = ownerUUID;
-        this.host = null;
-        this.isUp = false;
-        this.staticChannel = null;
-        this.staticListeners = new ArrayList<>();
-        this.discChannels = new CopyOnWriteArrayList<>();
-        this.callers = new ArrayList<>();
-        this.pendingCallers = new ArrayList<>();
-    }
-
-    public RadioStation(String callsign, String owner, String ownerUUID) {
-        this.callsign = callsign;
-        this.owner = owner;
-        this.ownerUUID = UUID.fromString(ownerUUID);
         this.host = null;
         this.isUp = false;
         this.staticChannel = null;
@@ -354,5 +342,18 @@ public class RadioStation {
             Codec.STRING.fieldOf("name").forGetter(RadioStation::getCallsign),
             Codec.STRING.fieldOf("owner").forGetter(RadioStation::getOwner),
             Codec.STRING.fieldOf("owneruuid").forGetter(RadioStation::getOwnerUUIDStr))
-            .apply(instance, RadioStation::new));
+            .apply(instance, RadioStation::decode));
+
+    private static RadioStation decode(String callsign, String owner, String ownerUUID) {
+        UUID parsed;
+        try {
+            parsed = UUID.fromString(ownerUUID);
+        } catch (IllegalArgumentException e) {
+            RadiosSimpleVoiceRadio.LOGGER.warn(
+                    "Station {} has a corrupted owneruuid in saved data ('{}'), it will not load",
+                    callsign, ownerUUID);
+            parsed = null;
+        }
+        return new RadioStation(callsign, owner, parsed);
+    }
 }
