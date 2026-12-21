@@ -35,9 +35,29 @@ public abstract class JukeboxBlockEntityMixin {
 
     @Inject(method = "preRemoveSideEffects", at = @At("HEAD"))
     private void rsvr$onPreRemoveSideEffects(BlockPos pos, BlockState state, CallbackInfo ci) {
+        rsvr$removedSilent = rsvr$shouldRemoveSilently();
+    }
+
+    @Inject(method = "setRemoved", at = @At("HEAD"))
+    private void rsvr$onSetRemoved(CallbackInfo ci) {
+        if (rsvr$removedSilent) {
+            return;
+        }
+
+        rsvr$removedSilent = rsvr$shouldRemoveSilently();
+
         final JukeboxBlockEntity self = (JukeboxBlockEntity) (Object) this;
         final var level = self.getLevel();
-        rsvr$removedSilent = level == null || level.isClientSide()
+        if (level instanceof ServerLevel serverLevel
+                && RadioDisc.isRadioDisc(self.getTheItem())) {
+            DiscChannelManager.removeChannel(serverLevel.dimension(), self.getBlockPos());
+        }
+    }
+
+    private boolean rsvr$shouldRemoveSilently() {
+        final JukeboxBlockEntity self = (JukeboxBlockEntity) (Object) this;
+        final var level = self.getLevel();
+        return level == null || level.isClientSide()
                 || RadioDisc.isRadioDisc(self.getTheItem());
     }
 

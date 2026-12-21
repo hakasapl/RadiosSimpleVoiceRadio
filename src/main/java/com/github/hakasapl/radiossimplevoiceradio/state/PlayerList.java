@@ -53,9 +53,14 @@ public class PlayerList {
             return null;
         }
 
+        final var argPlayer = vc.getPlayer();
+        if (argPlayer == null) {
+            return null;
+        }
+
         for (var p : getPlayerList()) {
-            final var checkUUID = p.getVoicechatConnection().getPlayer().getUuid();
-            if (checkUUID.equals(vc.getPlayer().getUuid())) {
+            final var checkPlayer = p.getVoicechatConnection().getPlayer();
+            if (checkPlayer != null && checkPlayer.getUuid().equals(argPlayer.getUuid())) {
                 return p;
             }
         }
