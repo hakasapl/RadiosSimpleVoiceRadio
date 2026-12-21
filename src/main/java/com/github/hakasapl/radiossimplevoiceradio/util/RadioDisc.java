@@ -49,11 +49,7 @@ public class RadioDisc {
 
     public static String getCallsign(ItemStack stack) {
         final var tag = getCustomData(stack);
-        if (!tag.contains(TAG_CALLSIGN)) {
-            return null;
-        }
-
-        return tag.getString(TAG_CALLSIGN).get();
+        return tag.getString(TAG_CALLSIGN).orElse(null);
     }
 
     public static boolean isStationUp(ItemStack stack) {
@@ -69,11 +65,7 @@ public class RadioDisc {
 
     public static int getRange(ItemStack stack) {
         final var tag = getCustomData(stack);
-        if (!tag.contains(TAG_RANGE)) {
-            return DEFAULT_RANGE;
-        }
-
-        return tag.getInt(TAG_RANGE).get();
+        return tag.getInt(TAG_RANGE).orElse(DEFAULT_RANGE);
     }
 
     public static void reset(ItemStack stack) {

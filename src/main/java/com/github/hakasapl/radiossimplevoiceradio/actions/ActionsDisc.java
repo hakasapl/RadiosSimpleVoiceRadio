@@ -23,6 +23,12 @@ public class ActionsDisc {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.not_music_disc"), 1);
         }
 
+        if (RadioDisc.isRadioDisc(stack)) {
+            // already a radio disk
+            return new ActionResult(
+                    Component.translatable("radios_simple_voice_radio.disc.burn_already_burned"), 1);
+        }
+
         final var pState = PersistentState.getSingleton();
         if (pState == null) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_persistent_state"), 1);

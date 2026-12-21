@@ -2,6 +2,7 @@ package com.github.hakasapl.radiossimplevoiceradio;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.resources.Identifier;
@@ -11,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
+import com.github.hakasapl.radiossimplevoiceradio.state.DiscChannelManager;
 
 public class RadiosSimpleVoiceRadio implements ModInitializer {
 
@@ -29,6 +31,9 @@ public class RadiosSimpleVoiceRadio implements ModInitializer {
 
 			SERVER = server;
 		});
+
+		// Drop disc channel states on server stop
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> DiscChannelManager.clearAll());
 
 		// Register Commands
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {

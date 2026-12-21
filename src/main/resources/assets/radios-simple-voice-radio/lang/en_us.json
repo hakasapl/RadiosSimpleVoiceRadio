@@ -57,6 +57,7 @@
     "radios_simple_voice_radio.text.in_not_found": "This station was not found",
     "radios_simple_voice_radio.text.incoming": "[ Text from \"%s\" ] %s",
     "radios_simple_voice_radio.disc.burn_success": "Callsign %s has been set onto the disc",
+    "radios_simple_voice_radio.disc.burn_already_burned": "That disc is already burned, reset it first",
     "radios_simple_voice_radio.disc.reset_success": "Disk has been reset",
     "radios_simple_voice_radio.disc.range_success": "Disc range set to %d",
     "radios_simple_voice_radio.disc.not_music_disc": "You need to be holding a music disc",

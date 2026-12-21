@@ -1,9 +1,12 @@
 package com.github.hakasapl.radiossimplevoiceradio.state;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
+import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 import com.github.hakasapl.radiossimplevoiceradio.util.RadioDisc;
@@ -19,6 +22,9 @@ import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 public class DiscChannelManager {
     // map of ALL disc channels locationally
     private static final Map<ResourceKey<Level>, Map<BlockPos, LocationalAudioChannel>> CHANNELS = new HashMap<>();
+
+    // jukebox positions that are already warned about a channel creation
+    private static final Map<ResourceKey<Level>, Set<BlockPos>> WARNED_CREATION_FAILURES = new HashMap<>();
 
     public static synchronized void syncJukebox(ServerLevel level, BlockPos pos, JukeboxBlockEntity jukebox) {
         final ResourceKey<Level> dim = level.dimension();
@@ -69,12 +75,20 @@ public class DiscChannelManager {
         }
 
         // create channel if it doesn't already exist
-        final LocationalAudioChannel newChannel = serverApi.createLocationalAudioChannel(
-                UUID.randomUUID(),
-                serverApi.fromServerLevel(level),
-                serverApi.createPosition(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5));
+        final var location = serverApi.fromServerLevel(level);
+        final LocationalAudioChannel newChannel = (location == null) ? null
+                : serverApi.createLocationalAudioChannel(
+                        UUID.randomUUID(),
+                        location,
+                        serverApi.createPosition(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5));
         if (newChannel == null) {
-            // unable to create channel for some reason????
+            // unable to create channel for some reason; log once per jukebox
+            // so a broken one does not spam every tick
+            final var warned = WARNED_CREATION_FAILURES.computeIfAbsent(dim, d -> new HashSet<>());
+            if (warned.add(pos)) {
+                RadiosSimpleVoiceRadio.LOGGER.warn(
+                        "Unable to create the disc audio channel at {} in {}", pos, dim);
+            }
             return;
         }
 
@@ -83,6 +97,15 @@ public class DiscChannelManager {
 
         CHANNELS.computeIfAbsent(dim, d -> new HashMap<>()).put(pos, newChannel);
         station.addDiscChannel(newChannel);
+
+        // channel created, allow warning again if creation fails in the future
+        final var warned = WARNED_CREATION_FAILURES.get(dim);
+        if (warned != null) {
+            warned.remove(pos);
+            if (warned.isEmpty()) {
+                WARNED_CREATION_FAILURES.remove(dim);
+            }
+        }
     }
 
     public static synchronized void removeChannel(ResourceKey<Level> dim, BlockPos pos) {
@@ -113,6 +136,12 @@ public class DiscChannelManager {
             byDim.entrySet().removeIf(e -> station.getDiscChannels().contains(e.getValue()));
         }
         CHANNELS.values().removeIf(Map::isEmpty);
+    }
+
+    // Drop all state when the server stops
+    public static synchronized void clearAll() {
+        CHANNELS.clear();
+        WARNED_CREATION_FAILURES.clear();
     }
 
     public static synchronized boolean isOnAir(ResourceKey<Level> dim, BlockPos pos) {
