@@ -1,7 +1,8 @@
 package com.github.hakasapl.radiossimplevoiceradio.state;
 
-import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 
@@ -10,7 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 public class PlayerList {
     // statics
-    private static HashSet<RSVRPlayer> playerList = new HashSet<>();
+    private static Set<RSVRPlayer> playerList = ConcurrentHashMap.newKeySet();
 
     public static boolean addPlayer(VoicechatConnection vc) {
         final var newPlayer = new RSVRPlayer(vc);
@@ -44,7 +45,7 @@ public class PlayerList {
         return playerList.remove(oldPlayer);
     }
 
-    public static HashSet<RSVRPlayer> getPlayerList() {
+    public static Set<RSVRPlayer> getPlayerList() {
         return playerList;
     }
 

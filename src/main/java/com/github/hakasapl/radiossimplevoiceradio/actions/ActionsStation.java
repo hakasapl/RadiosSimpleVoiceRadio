@@ -158,8 +158,21 @@ public class ActionsStation {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.error.hosting_or_calledin"), 1);
         }
 
+        // check if a call is pending anywhere (it would go stale once they host)
+        if (StationUtil.isCallPendingAnywhere(invokePlayer)) {
+            return new ActionResult(
+                    Component.translatable("radios_simple_voice_radio.call.in_elsewhere"), 1);
+        }
+
         if (station.isUp()) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.station.up_already"), 1);
+        }
+
+        // the host is not a static listener, so tune them out of anything
+        // they are currently tuned into
+        final var tunedInStation = StationUtil.getTunedInStation(invokePlayer);
+        if (tunedInStation != null) {
+            tunedInStation.delStaticListener(invokePlayer);
         }
 
         // bring up station
@@ -176,7 +189,7 @@ public class ActionsStation {
             final var stationTuneCmd = String.format("/radio tune start %s", station.getCallsign());
             final var stationTuneinMsg = ChatUtil.clickableLink(
                     Component.translatable("radios_simple_voice_radio.link.tune_in"), stationTuneCmd);
-            final var broadcastCmp = stationUpMsg.append(stationTuneinMsg);
+            final var broadcastCmp = stationUpMsg.append(Component.literal(" ")).append(stationTuneinMsg);
             RadiosSimpleVoiceRadio.SERVER.getPlayerList().broadcastSystemMessage(broadcastCmp, false);
         }
 

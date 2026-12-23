@@ -7,9 +7,9 @@ public class Validation {
             return false;
         }
 
-        // check that all chars are letters
+        // check that all chars are ascii letters
         for (char c : callsign.toCharArray()) {
-            if (!(Character.isLetter(c))) {
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) {
                 return false;
             }
         }

@@ -48,6 +48,7 @@
     "radios_simple_voice_radio.call.accept_success": "%s called into station %s",
     "radios_simple_voice_radio.call.accept_not_pending": "Player %s is not a pending caller",
     "radios_simple_voice_radio.call.accept_error": "Unknown error accepting call from %s",
+    "radios_simple_voice_radio.call.accept_hosting": "%s is already hosting or on a call with another station",
     "radios_simple_voice_radio.call.deny_success": "%s call rejected by station %s",
     "radios_simple_voice_radio.call.deny_error": "Unknown error denying call from %s",
     "radios_simple_voice_radio.call.pending_header": "Pending Callers:",

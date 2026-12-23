@@ -128,6 +128,10 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
 
         // send packet to every channel for this radio
         final var statChannel = upStation.getStaticChannel();
+        if (statChannel == null) {
+            return;
+        }
+
         statChannel.setFilter(p -> !p.getUuid().equals(senderPlayer.getUUID()));
         statChannel.send(micPacket);
         statChannel.setFilter(null);
@@ -142,36 +146,40 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
 
     private void onPlayerConnected(PlayerConnectedEvent event) {
         final var playerVC = event.getConnection();
-        PlayerList.addPlayer(playerVC);
+        executeOnServerThread(() -> {
+            PlayerList.addPlayer(playerVC);
+        });
     }
 
     private void onPlayerDisconnected(PlayerDisconnectedEvent event) {
-        final var disconPlayer = PlayerList.getPlayerByUUID(event.getPlayerUuid());
-        final var pState = PersistentState.getSingleton();
-        if (pState == null) {
-            return;
-        }
-
-        for (final var s : pState.getStations()) {
-            if (!s.isUp()) {
-                // if station isn't up, nothing to do
-                continue;
+        executeOnServerThread(() -> {
+            final var disconPlayer = PlayerList.getPlayerByUUID(event.getPlayerUuid());
+            final var pState = PersistentState.getSingleton();
+            if (pState == null) {
+                return;
             }
 
-            if (s.getHost().equals(disconPlayer)) {
-                // the disconnected player owns this channel
-                // set it down
-                s.bringDown();
-                continue;
+            for (final var s : pState.getStations()) {
+                if (!s.isUp()) {
+                    // if station isn't up, nothing to do
+                    continue;
+                }
+
+                if (s.getHost().equals(disconPlayer)) {
+                    // the disconnected player owns this channel
+                    // set it down
+                    s.bringDown();
+                    continue;
+                }
+
+                s.delCaller(disconPlayer);
+                s.delPendingCaller(disconPlayer);
+                s.delStaticListener(disconPlayer);
             }
 
-            s.delCaller(disconPlayer);
-            s.delPendingCaller(disconPlayer);
-            s.delStaticListener(disconPlayer);
-        }
-
-        // no operations can be using this object after it gets deleted here
-        PlayerList.delPlayer(event.getPlayerUuid());
+            // no operations can be using this object after it gets deleted here
+            PlayerList.delPlayer(event.getPlayerUuid());
+        });
     }
 
     private void onJoinGroup(JoinGroupEvent event) {
@@ -192,9 +200,26 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
         deny.run();
 
         if (player.getPlayer() instanceof net.minecraft.server.level.ServerPlayer mcPlayer) {
-            mcPlayer.sendSystemMessage(
-                    Component.translatable("radios_simple_voice_radio.error.group_while_hosting"));
+            final var msgCmp = Component.translatable("radios_simple_voice_radio.error.group_while_hosting");
+            executeOnServerThread(() -> {
+                mcPlayer.sendSystemMessage(msgCmp);
+            });
         }
+    }
+
+    private void executeOnServerThread(Runnable runnable) {
+        final var server = RadiosSimpleVoiceRadio.SERVER;
+        if (server == null) {
+            return;
+        }
+
+        if (Thread.currentThread() == server.getRunningThread()) {
+            // if the current thread is the server thread, we can just run
+            runnable.run();
+            return;
+        }
+
+        server.execute(runnable);
     }
 
     @Nullable

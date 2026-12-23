@@ -1,6 +1,7 @@
 package com.github.hakasapl.radiossimplevoiceradio.types;
 
-import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -24,10 +25,10 @@ public class RadioStation {
     private RSVRPlayer host;
     private boolean isUp;
     private StaticAudioChannel staticChannel;
-    private ArrayList<RSVRPlayer> staticListeners;
+    private CopyOnWriteArrayList<RSVRPlayer> staticListeners;
     private CopyOnWriteArrayList<LocationalAudioChannel> discChannels;
-    private ArrayList<RSVRPlayer> callers;
-    private ArrayList<RSVRPlayer> pendingCallers;
+    private CopyOnWriteArrayList<RSVRPlayer> callers;
+    private CopyOnWriteArrayList<RSVRPlayer> pendingCallers;
 
     public RadioStation(String callsign, String owner, UUID ownerUUID) {
         this.callsign = callsign;
@@ -36,10 +37,10 @@ public class RadioStation {
         this.host = null;
         this.isUp = false;
         this.staticChannel = null;
-        this.staticListeners = new ArrayList<>();
+        this.staticListeners = new CopyOnWriteArrayList<>();
         this.discChannels = new CopyOnWriteArrayList<>();
-        this.callers = new ArrayList<>();
-        this.pendingCallers = new ArrayList<>();
+        this.callers = new CopyOnWriteArrayList<>();
+        this.pendingCallers = new CopyOnWriteArrayList<>();
     }
 
     public String getCallsign() {
@@ -70,7 +71,7 @@ public class RadioStation {
         return staticChannel;
     }
 
-    public ArrayList<RSVRPlayer> getStaticListeners() {
+    public List<RSVRPlayer> getStaticListeners() {
         return staticListeners;
     }
 
@@ -78,11 +79,11 @@ public class RadioStation {
         return discChannels;
     }
 
-    public ArrayList<RSVRPlayer> getCallers() {
+    public List<RSVRPlayer> getCallers() {
         return callers;
     }
 
-    public ArrayList<RSVRPlayer> getPendingCallers() {
+    public List<RSVRPlayer> getPendingCallers() {
         return pendingCallers;
     }
 
@@ -327,14 +328,20 @@ public class RadioStation {
             return false;
         }
 
-        // we consider radio stations equal on callsign only, other vars are irrelevant
+        // we consider radio stations equal on callsign only (case-insensitive),
+        // other vars are irrelevant
         RadioStation rs = (RadioStation) o;
-        if (rs.getCallsign().equals(getCallsign())) {
+        if (rs.getCallsign().equalsIgnoreCase(getCallsign())) {
             return true;
         }
 
         // otherwise not equal
         return false;
+    }
+
+    @Override
+    public int hashCode() {
+        return getCallsign().toLowerCase(Locale.ROOT).hashCode();
     }
 
     public static final Codec<RadioStation> CODEC = RecordCodecBuilder.create(instance -> instance.group(

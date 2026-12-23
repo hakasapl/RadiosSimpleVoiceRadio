@@ -142,9 +142,10 @@ public class ActionsCall {
     }
 
     /**
-     * End a live caller's call into a station (pending callers are handled by callDeny)
+     * End a live caller's call into a station (pending callers are handled by
+     * callDeny)
      * 
-     * @param invokePlayer player who requested this action
+     * @param invokePlayer  player who requested this action
      * @param callEndPlayer player to end the call of
      * @return ActionState about success
      */
@@ -204,6 +205,20 @@ public class ActionsCall {
         if (!liveStation.isPendingCaller(callerPlayer)) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.call.accept_not_pending",
                     callerPlayer.getUsername()), 1);
+        }
+
+        // the caller must not be hosting or on a call with another station
+        if (StationUtil.isHostingStation(callerPlayer, true)) {
+            return new ActionResult(Component.translatable(
+                    "radios_simple_voice_radio.call.accept_hosting", callerPlayer.getUsername()), 1);
+        }
+
+        // tune the caller out of any other station they are tuned into,
+        // same as tuning in does
+        for (final var s : PersistentState.getSingleton().getStations()) {
+            if (s != liveStation) {
+                s.delStaticListener(callerPlayer);
+            }
         }
 
         // accept caller
