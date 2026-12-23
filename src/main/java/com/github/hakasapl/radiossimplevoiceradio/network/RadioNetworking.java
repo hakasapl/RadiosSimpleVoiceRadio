@@ -65,8 +65,11 @@ public class RadioNetworking {
         }
 
         for (final var station : state.getStations()) {
-            if (station.isUp() && station.getHost().getPlayer().equals(player)) {
-                syncHostState(station.getHost(), station.getCallsign());
+            // compare by UUID
+            final var host = station.getHost();
+            if (station.isUp() && host != null && host.getUUID() != null
+                    && host.getUUID().equals(player.getUUID())) {
+                syncHostState(host, station.getCallsign());
                 return;
             }
         }

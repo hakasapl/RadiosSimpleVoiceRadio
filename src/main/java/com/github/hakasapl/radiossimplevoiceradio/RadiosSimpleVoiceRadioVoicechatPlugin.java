@@ -18,6 +18,7 @@ import net.minecraft.network.chat.Component;
 import java.awt.image.BufferedImage;
 import java.net.URL;
 import java.util.Enumeration;
+import java.util.UUID;
 
 import javax.annotation.Nullable;
 import javax.imageio.ImageIO;
@@ -152,34 +153,43 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
     }
 
     private void onPlayerDisconnected(PlayerDisconnectedEvent event) {
-        executeOnServerThread(() -> {
-            final var disconPlayer = PlayerList.getPlayerByUUID(event.getPlayerUuid());
-            final var pState = PersistentState.getSingleton();
-            if (pState == null) {
-                return;
+        executeOnServerThread(() -> removePlayerFromStations(event.getPlayerUuid()));
+    }
+
+    public static void removePlayerFromStations(UUID playerUuid) {
+        final var disconPlayer = PlayerList.getPlayerByUUID(playerUuid);
+        if (disconPlayer == null) {
+            // player was never tracked
+            RadiosSimpleVoiceRadio.LOGGER.debug("Disconnect cleanup for untracked player {}",
+                    playerUuid);
+            return;
+        }
+
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return;
+        }
+
+        for (final var s : pState.getStations()) {
+            if (!s.isUp()) {
+                // if station isn't up, nothing to do
+                continue;
             }
 
-            for (final var s : pState.getStations()) {
-                if (!s.isUp()) {
-                    // if station isn't up, nothing to do
-                    continue;
-                }
-
-                if (s.getHost().equals(disconPlayer)) {
-                    // the disconnected player owns this channel
-                    // set it down
-                    s.bringDown();
-                    continue;
-                }
-
-                s.delCaller(disconPlayer);
-                s.delPendingCaller(disconPlayer);
-                s.delStaticListener(disconPlayer);
+            if (s.getHost().equals(disconPlayer)) {
+                // the disconnected player owns this channel
+                // set it down
+                s.bringDown();
+                continue;
             }
 
-            // no operations can be using this object after it gets deleted here
-            PlayerList.delPlayer(event.getPlayerUuid());
-        });
+            s.delCaller(disconPlayer);
+            s.delPendingCaller(disconPlayer);
+            s.delStaticListener(disconPlayer);
+        }
+
+        // no operations can be using this object after it gets deleted here
+        PlayerList.delPlayer(playerUuid);
     }
 
     private void onJoinGroup(JoinGroupEvent event) {

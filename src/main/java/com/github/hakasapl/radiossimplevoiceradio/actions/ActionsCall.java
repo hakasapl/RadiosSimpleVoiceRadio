@@ -86,10 +86,10 @@ public class ActionsCall {
         // send message to host
         final var msgStringCmp = Component.translatable("radios_simple_voice_radio.call.incoming",
                 invokePlayer.getUsername());
-        final var callAcceptCMD = String.format("/radio call accept %s", invokePlayer.getUsername());
+        final var callAcceptCMD = "/radio call accept " + ChatUtil.escapeCommandArg(invokePlayer.getUsername());
         final var acceptCmp = ChatUtil.clickableLink(
                 Component.translatable("radios_simple_voice_radio.link.accept"), callAcceptCMD);
-        final var callDenyCMD = String.format("/radio call deny %s", invokePlayer.getUsername());
+        final var callDenyCMD = "/radio call deny " + ChatUtil.escapeCommandArg(invokePlayer.getUsername());
         final var denyCmp = ChatUtil.clickableLink(
                 Component.translatable("radios_simple_voice_radio.link.deny"), callDenyCMD);
         final var msgCmp = msgStringCmp.append(" ").append(acceptCmp).append(" / ").append(denyCmp);
@@ -154,13 +154,26 @@ public class ActionsCall {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_voicechat_player"), 1);
         }
 
+        if (callEndPlayer.equals(invokePlayer)) {
+            // calling out yourself
+            return callOut(invokePlayer);
+        }
+
         final var callerStation = StationUtil.getLiveStationByHosts(callEndPlayer, true);
         if (callerStation == null) {
+            if (StationUtil.getPendingStationByCaller(callEndPlayer) != null) {
+                // second %s is an embedded command arg, so it gets escaped;
+                // the first stays the raw name for readability
+                return new ActionResult(Component.translatable(
+                        "radios_simple_voice_radio.call.out_pending_other", callEndPlayer.getUsername(),
+                        ChatUtil.escapeCommandArg(callEndPlayer.getUsername())), 1);
+            }
+
             return new ActionResult(Component.translatable("radios_simple_voice_radio.call.out_not_called_other"), 1);
         }
 
         // check perms
-        if (callEndPlayer.equals(invokePlayer) || !Permissions.canOperateOnStation(callerStation, invokePlayer, true)) {
+        if (!Permissions.canOperateOnStation(callerStation, invokePlayer, true)) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_permission_on"), 1);
         }
 
@@ -215,7 +228,12 @@ public class ActionsCall {
 
         // tune the caller out of any other station they are tuned into,
         // same as tuning in does
-        for (final var s : PersistentState.getSingleton().getStations()) {
+        final var pState = PersistentState.getSingleton();
+        if (pState == null) {
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_persistent_state"), 1);
+        }
+
+        for (final var s : pState.getStations()) {
             if (s != liveStation) {
                 s.delStaticListener(callerPlayer);
             }
@@ -302,10 +320,10 @@ public class ActionsCall {
             outList.append(Component.literal("\n"));
 
             final var usernameCmp = Component.literal(s.getUsername());
-            final var callAcceptCMD = String.format("/radio call accept %s", s.getUsername());
+            final var callAcceptCMD = "/radio call accept " + ChatUtil.escapeCommandArg(s.getUsername());
             final var acceptCmp = ChatUtil.clickableLink(
                     Component.translatable("radios_simple_voice_radio.link.accept"), callAcceptCMD);
-            final var callDenyCMD = String.format("/radio call deny %s", s.getUsername());
+            final var callDenyCMD = "/radio call deny " + ChatUtil.escapeCommandArg(s.getUsername());
             final var denyCmp = ChatUtil.clickableLink(
                     Component.translatable("radios_simple_voice_radio.link.deny"), callDenyCMD);
 
@@ -344,7 +362,7 @@ public class ActionsCall {
             outList.append(Component.literal("\n"));
 
             final var usernameCmp = Component.literal(s.getUsername());
-            final var callEndCMD = String.format("/radio call end %s", s.getUsername());
+            final var callEndCMD = "/radio call end " + ChatUtil.escapeCommandArg(s.getUsername());
             final var callEndCmp = ChatUtil.clickableLink(
                     Component.translatable("radios_simple_voice_radio.link.end_call"), callEndCMD);
 

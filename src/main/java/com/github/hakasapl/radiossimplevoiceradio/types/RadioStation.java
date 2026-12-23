@@ -52,7 +52,8 @@ public class RadioStation {
     }
 
     public String getOwnerUUIDStr() {
-        return ownerUUID.toString();
+        // a null ownerUUID means the station is corrupt
+        return (ownerUUID == null) ? "" : ownerUUID.toString();
     }
 
     public String getOwner() {

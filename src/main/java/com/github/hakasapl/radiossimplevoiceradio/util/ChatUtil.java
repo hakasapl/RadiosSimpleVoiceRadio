@@ -3,6 +3,8 @@ package com.github.hakasapl.radiossimplevoiceradio.util;
 import java.util.HashSet;
 import java.util.List;
 
+import com.mojang.brigadier.arguments.StringArgumentType;
+
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 
 import net.minecraft.ChatFormatting;
@@ -32,6 +34,10 @@ public class ChatUtil {
         }
 
         player.getPlayer().sendSystemMessage(message);
+    }
+
+    public static String escapeCommandArg(String value) {
+        return StringArgumentType.escapeIfRequired(value);
     }
 
     public static void sendMessageToList(List<RSVRPlayer> players, MutableComponent message) {

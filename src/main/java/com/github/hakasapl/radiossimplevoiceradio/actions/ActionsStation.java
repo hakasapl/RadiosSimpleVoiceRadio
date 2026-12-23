@@ -46,7 +46,7 @@ public class ActionsStation {
             MutableComponent stationCmp = Component.literal(s.getCallsign());
             if (s.isUp()) {
                 // only add join link if station is up
-                final var stationUpCmd = String.format("/radio tune start %s", s.getCallsign());
+                final var stationUpCmd = "/radio tune start " + ChatUtil.escapeCommandArg(s.getCallsign());
                 stationCmp = ChatUtil.clickableLink(s.getCallsign(), stationUpCmd);
             }
             final var stationOwnerCmp = Component.literal("( " + s.getOwner() + " )").withStyle(ChatFormatting.WHITE);
@@ -186,7 +186,7 @@ public class ActionsStation {
             final var stationUpMsg = Component
                     .translatable("radios_simple_voice_radio.station.up_broadcast", station.getCallsign())
                     .withStyle(ChatFormatting.GREEN);
-            final var stationTuneCmd = String.format("/radio tune start %s", station.getCallsign());
+            final var stationTuneCmd = "/radio tune start " + ChatUtil.escapeCommandArg(station.getCallsign());
             final var stationTuneinMsg = ChatUtil.clickableLink(
                     Component.translatable("radios_simple_voice_radio.link.tune_in"), stationTuneCmd);
             final var broadcastCmp = stationUpMsg.append(Component.literal(" ")).append(stationTuneinMsg);
