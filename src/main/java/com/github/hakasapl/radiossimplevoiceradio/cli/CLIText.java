@@ -29,7 +29,7 @@ public class CLIText {
         // CMD: radio textstation <callsign> <message...>
         var cmdTextStation = CLICommon.CMD_TOP
                 .then(CMD_TEXTSTATION.then(Commands.argument("callsign", StringArgument.string())
-                        .suggests(CLICommon.CALLSIGN_SUGGESTIONS)
+                        .suggests(CLICommon.CALLSIGN_SUGGESTIONS_UP)
                         .then(Commands.argument("message", StringArgument.greedyString()).executes(context -> {
                             final var player = CLICommon.getRSVRPlayerOrFail(context);
                             if (player == null) {

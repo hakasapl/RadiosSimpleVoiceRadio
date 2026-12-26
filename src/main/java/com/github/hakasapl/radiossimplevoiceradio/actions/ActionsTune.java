@@ -27,15 +27,21 @@ public class ActionsTune {
                     1);
         }
 
-        if (StationUtil.isHostingStation(invokePlayer, true)) {
-            // station is down
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.tune.in_hosting"), 1);
-        }
-
         if (!station.isUp()) {
             // station is down
             return new ActionResult(Component.translatable("radios_simple_voice_radio.error.station_down", callsign),
                     1);
+        }
+
+        if (station.isStaticListener(invokePlayer)) {
+            // already tuned into this station, nothing to do
+            return new ActionResult(
+                    Component.translatable("radios_simple_voice_radio.tune.in_already", callsign), 1);
+        }
+
+        if (StationUtil.isHostingStation(invokePlayer, true)) {
+            // hosting or called into another station
+            return new ActionResult(Component.translatable("radios_simple_voice_radio.tune.in_hosting"), 1);
         }
 
         // tune out anything they are tuned into

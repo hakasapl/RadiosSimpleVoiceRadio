@@ -27,6 +27,19 @@ public class CLICommon {
         return builder.buildFuture();
     };
 
+    public static final SuggestionProvider<CommandSourceStack> CALLSIGN_SUGGESTIONS_UP = (context, builder) -> {
+        final var pState = PersistentState.getSingleton();
+        if (pState != null) {
+            for (final var station : pState.getStations()) {
+                if (station.isUp()) {
+                    builder.suggest(station.getCallsign());
+                }
+            }
+        }
+
+        return builder.buildFuture();
+    };
+
     public static RSVRPlayer getRSVRPlayerOrFail(CommandContext<CommandSourceStack> context) {
         if (context == null || context.getSource() == null) {
             return null;

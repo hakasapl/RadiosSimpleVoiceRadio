@@ -12,6 +12,11 @@ public class RadioClientState {
         hostCallsign = callsign == null ? "" : callsign;
     }
 
+    public static void reset() {
+        tunedCallsign = "";
+        hostCallsign = "";
+    }
+
     public static String getTunedCallsign() {
         return tunedCallsign;
     }

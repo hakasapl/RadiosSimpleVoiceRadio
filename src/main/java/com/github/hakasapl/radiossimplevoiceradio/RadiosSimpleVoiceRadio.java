@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
 import com.github.hakasapl.radiossimplevoiceradio.state.DiscChannelManager;
+import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
 
 public class RadiosSimpleVoiceRadio implements ModInitializer {
 
@@ -32,8 +33,14 @@ public class RadiosSimpleVoiceRadio implements ModInitializer {
 			SERVER = server;
 		});
 
-		// Drop disc channel states on server stop
-		ServerLifecycleEvents.SERVER_STOPPED.register(server -> DiscChannelManager.clearAll());
+		// Clear all per-session state on server stop
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			DiscChannelManager.clearAll();
+			PlayerList.clear();
+			if (SERVER == server) {
+				SERVER = null;
+			}
+		});
 
 		// Register Commands
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {

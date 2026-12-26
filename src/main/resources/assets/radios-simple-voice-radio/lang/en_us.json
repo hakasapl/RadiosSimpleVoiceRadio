@@ -15,6 +15,7 @@
     "radios_simple_voice_radio.error.no_persistent_state": "The persistent save state is not active",
     "radios_simple_voice_radio.error.hosting_or_calledin": "You cannot perform this action while hosting or called into a station",
     "radios_simple_voice_radio.tune.in_success": "Tuned into station %s",
+    "radios_simple_voice_radio.tune.in_already": "You are already tuned into station %s",
     "radios_simple_voice_radio.tune.in_hosting": "You cannot tune into a station while hosting one or called into one",
     "radios_simple_voice_radio.tune.out_success": "Tuned out successfully",
     "radios_simple_voice_radio.tune.out_nothing": "You are not tuned into anything",

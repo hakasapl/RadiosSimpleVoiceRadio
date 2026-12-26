@@ -31,7 +31,7 @@ public class CLICall {
 
             return ActionsCall.callIn(player).printToConsole(context.getSource());
         }).then(Commands.argument("callsign", StringArgument.string())
-                .suggests(CLICommon.CALLSIGN_SUGGESTIONS).executes(context -> {
+                .suggests(CLICommon.CALLSIGN_SUGGESTIONS_UP).executes(context -> {
             final var player = CLICommon.getRSVRPlayerOrFail(context);
             if (player == null) {
                 return -1;

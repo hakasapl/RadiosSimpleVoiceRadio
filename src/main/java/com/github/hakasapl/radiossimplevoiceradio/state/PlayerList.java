@@ -45,6 +45,10 @@ public class PlayerList {
         return playerList.remove(oldPlayer);
     }
 
+    public static void clear() {
+        playerList.clear();
+    }
+
     public static Set<RSVRPlayer> getPlayerList() {
         return playerList;
     }

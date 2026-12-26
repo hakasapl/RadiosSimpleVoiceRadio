@@ -17,7 +17,7 @@ public class CLITune {
         // CMD: radio tune start <callsign>
         var cmdTuneIn = CLICommon.CMD_TOP.then(CMD_TUNE
                 .then(CMD_TUNEIN.then(Commands.argument("callsign", StringArgument.string())
-                        .suggests(CLICommon.CALLSIGN_SUGGESTIONS).executes(context -> {
+                        .suggests(CLICommon.CALLSIGN_SUGGESTIONS_UP).executes(context -> {
                     final var player = CLICommon.getRSVRPlayerOrFail(context);
                     if (player == null) {
                         return -1;
