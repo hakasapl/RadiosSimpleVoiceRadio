@@ -60,6 +60,11 @@ dependencies {
 
 processResources {
     inputs.property "version", version
+    inputs.property "java_version", java_version
+    inputs.property "minecraft_dependency", minecraft_dependency
+    inputs.property "loader_version", loader_version
+    inputs.property "fabric_version", fabric_version
+    inputs.property "voicechat_api_version", voicechat_api_version
 
     filesMatching("fabric.mod.json") {
         expand "version": mod_version,
