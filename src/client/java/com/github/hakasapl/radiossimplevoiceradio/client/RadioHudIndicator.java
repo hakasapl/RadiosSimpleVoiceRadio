@@ -15,9 +15,9 @@ public class RadioHudIndicator {
     private static final int CALLSIGN_Y = 22;
     private static final int COLOR_CALLSIGN = 0xFFFFFFFF;
 
-    private static final Identifier RADIO_TEXTURE = RadiosSimpleVoiceRadio.id("textures/hud/radio.png");
+    private static final Identifier RADIO_TEXTURE = RadiosSimpleVoiceRadio.id("textures/hud/tuneicon.png");
 
-    private static final Identifier TOWER_TEXTURE = RadiosSimpleVoiceRadio.id("textures/hud/host.png");
+    private static final Identifier TOWER_TEXTURE = RadiosSimpleVoiceRadio.id("textures/hud/hosticon.png");
 
     private RadioHudIndicator() {
     }
