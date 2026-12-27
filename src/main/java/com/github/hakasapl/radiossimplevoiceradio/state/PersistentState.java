@@ -9,6 +9,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
+import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 
 public class PersistentState extends SavedData {
@@ -74,6 +75,10 @@ public class PersistentState extends SavedData {
 
         if (stations.add(newStation)) {
             setDirty();
+
+            // a new station exists, let every client update its station list
+            RadioNetworking.broadcastStationList();
+
             return true;
         }
 
@@ -84,6 +89,10 @@ public class PersistentState extends SavedData {
     public boolean removeStation(RadioStation delStation) {
         if (stations.remove(delStation)) {
             setDirty();
+
+            // a station went away, let every client update its station list
+            RadioNetworking.broadcastStationList();
+
             return true;
         }
 

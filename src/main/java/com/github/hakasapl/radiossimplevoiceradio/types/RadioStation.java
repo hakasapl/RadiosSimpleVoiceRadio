@@ -110,6 +110,10 @@ public class RadioStation {
         RadioNetworking.syncHostState(host, getCallsign());
 
         isUp = true;
+
+        // the station is on the air now, let every client update its station list
+        RadioNetworking.broadcastStationList();
+
         return true;
     }
 
@@ -127,6 +131,11 @@ public class RadioStation {
         // tell everyone who was called in they are no longer hosting
         for (final var caller : this.callers) {
             RadioNetworking.syncHostState(caller, null);
+        }
+
+        // tell everyone with a pending call it is gone
+        for (final var pendingCaller : this.pendingCallers) {
+            RadioNetworking.syncPendingCall(pendingCaller, null);
         }
 
         this.callers.clear();
@@ -149,12 +158,21 @@ public class RadioStation {
         this.host = null;
 
         isUp = false;
+
+        // the station is off the air now, let every client update its station list
+        RadioNetworking.broadcastStationList();
+
         return true;
     }
 
     public boolean addStaticListener(RSVRPlayer newListener) {
         if (!isUp()) {
             // station is down
+            return false;
+        }
+
+        if (staticListeners.contains(newListener)) {
+            // already tuned in
             return false;
         }
 

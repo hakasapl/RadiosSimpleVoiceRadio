@@ -63,6 +63,10 @@ public class RadiosSimpleVoiceRadio implements ModInitializer {
 				.register((handler, sender, server) -> RadioNetworking.resyncTunedState(handler.player));
 		ServerPlayConnectionEvents.JOIN
 				.register((handler, sender, server) -> RadioNetworking.resyncHostState(handler.player));
+		ServerPlayConnectionEvents.JOIN
+				.register((handler, sender, server) -> RadioNetworking.resyncStationList(handler.player));
+		ServerPlayConnectionEvents.JOIN
+				.register((handler, sender, server) -> RadioNetworking.resyncPendingCall(handler.player));
 		ServerPlayConnectionEvents.DISCONNECT
 				.register((listener, server) -> RadiosSimpleVoiceRadioVoicechatPlugin
 						.removePlayerFromStations(listener.player.getUUID()));

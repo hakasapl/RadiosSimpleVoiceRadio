@@ -3,6 +3,7 @@ package com.github.hakasapl.radiossimplevoiceradio.actions;
 import java.util.ArrayList;
 import java.util.Arrays;
 
+import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
@@ -83,6 +84,9 @@ public class ActionsCall {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.call.in_not_up"), 1);
         }
 
+        // tell the caller a call is now pending so their UI can offer to cancel it
+        RadioNetworking.syncPendingCall(invokePlayer, station.getCallsign());
+
         // send message to host
         final var msgStringCmp = Component.translatable("radios_simple_voice_radio.call.incoming",
                 invokePlayer.getUsername());
@@ -111,6 +115,9 @@ public class ActionsCall {
             // not a live caller - they may have a pending call they want to cancel instead
             final var pendingStation = StationUtil.getPendingStationByCaller(invokePlayer);
             if (pendingStation != null && pendingStation.delPendingCaller(invokePlayer)) {
+                // the pending call is gone, tell the caller so their UI can update
+                RadioNetworking.syncPendingCall(invokePlayer, null);
+
                 final var pendingMsgCmp = Component
                         .translatable("radios_simple_voice_radio.call.out_pending_success",
                                 pendingStation.getCallsign())
@@ -245,6 +252,10 @@ public class ActionsCall {
                     callerPlayer.getUsername()), 1);
         }
 
+        // the pending call is now a live call (the host-state sync covers the
+        // live part, clear the pending flag explicitly)
+        RadioNetworking.syncPendingCall(callerPlayer, null);
+
         // Send message
         final var msgCmp = Component
                 .translatable("radios_simple_voice_radio.call.accept_success", callerPlayer.getUsername(),
@@ -285,6 +296,9 @@ public class ActionsCall {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.call.deny_error",
                     callerPlayer.getUsername()), 1);
         }
+
+        // the denied caller no longer has a pending call
+        RadioNetworking.syncPendingCall(callerPlayer, null);
 
         // Send message
         final var msgCmp = Component
