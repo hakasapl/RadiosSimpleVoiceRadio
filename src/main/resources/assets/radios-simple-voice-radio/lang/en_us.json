@@ -5,6 +5,8 @@
     "radios_simple_voice_radio.options.max_stations_per_user": "Max Stations Per Player",
     "radios_simple_voice_radio.options.max_stations_per_user.unlimited": "Unlimited",
     "radios_simple_voice_radio.options.max_stations_per_user.tooltip": "Server setting: the maximum number of radio stations a single player can own. 0 = unlimited.\nIn singleplayer this changes your local world. On a dedicated server, edit config/radios-simple-voice-radio-server.json; changing it on a client has no effect there.",
+    "radios_simple_voice_radio.options.quick_commands": "Quick Command Aliases",
+    "radios_simple_voice_radio.options.quick_commands.tooltip": "Server setting: enables short aliases for common commands",
     "radios_simple_voice_radio.error.no_voicechat": "You cannot run this command without a SimpleVoiceChat connection or before RSVR has fully initialized",
     "radios_simple_voice_radio.error.player_only": "This command can only be run by a player",
     "radios_simple_voice_radio.error.group_while_hosting": "You cannot join a group while hosting a radio station.",

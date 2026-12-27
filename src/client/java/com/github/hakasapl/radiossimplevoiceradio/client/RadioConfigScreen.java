@@ -42,6 +42,11 @@ public class RadioConfigScreen extends OptionsSubScreen {
                                                 new OptionInstance.IntRange(RadioServerConfig.UNLIMITED_STATIONS,
                                                                 RadioServerConfig.MAX_STATIONS_PER_USER_CAP),
                                                 serverConfig.getMaxStationsPerUser(),
-                                                serverConfig::setMaxStationsPerUser));
+                                                serverConfig::setMaxStationsPerUser),
+                                                OptionInstance.createBoolean("radios_simple_voice_radio.options.quick_commands",
+                                                                OptionInstance.cachedConstantTooltip(Component
+                                                                                .translatable("radios_simple_voice_radio.options.quick_commands.tooltip")),
+                                                                serverConfig.isQuickCommandsEnabled(),
+                                                                serverConfig::setQuickCommands));
         }
 }

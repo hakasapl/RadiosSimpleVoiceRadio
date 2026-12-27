@@ -27,9 +27,13 @@ public class RadioServerConfig {
     // highest value offered by the Mod Menu slider
     public static final int MAX_STATIONS_PER_USER_CAP = 32;
 
+    public static final boolean DEFAULT_QUICK_COMMANDS = true;
+
     private static RadioServerConfig instance;
 
     private int maxStationsPerUser = DEFAULT_MAX_STATIONS_PER_USER;
+
+    private boolean quickCommands = DEFAULT_QUICK_COMMANDS;
 
     private RadioServerConfig() {
     }
@@ -61,6 +65,17 @@ public class RadioServerConfig {
         return maxStationsPerUser <= UNLIMITED_STATIONS;
     }
 
+    public boolean isQuickCommandsEnabled() {
+        return quickCommands;
+    }
+
+    public void setQuickCommands(boolean value) {
+        if (this.quickCommands != value) {
+            this.quickCommands = value;
+            save();
+        }
+    }
+
     public void load() {
         if (!Files.exists(FILE)) {
             if (FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER) {
@@ -72,8 +87,10 @@ public class RadioServerConfig {
         try (Reader reader = Files.newBufferedReader(FILE)) {
             final RadioServerConfig loaded = GSON.fromJson(reader, RadioServerConfig.class);
             if (loaded != null) {
-                // assign directly to avoid triggering a save while loading
+                // assign directly to avoid triggering a save while loading.
+                // fields missing from older config files keep their defaults
                 this.maxStationsPerUser = loaded.maxStationsPerUser;
+                this.quickCommands = loaded.quickCommands;
             }
         } catch (Exception e) {
             RadiosSimpleVoiceRadio.LOGGER.warn("Failed to read server config, using defaults", e);
