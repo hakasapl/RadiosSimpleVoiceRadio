@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
+import com.github.hakasapl.radiossimplevoiceradio.client.cfg.RadioKeybinds;
 import com.github.hakasapl.radiossimplevoiceradio.client.state.RadioClientState;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioActionPayload;
 
@@ -93,8 +94,12 @@ public class RadioStationScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent key) {
-        // the menu (GUI) key closes the screen too, not just escape
-        if (this.minecraft.options.keyToggleGui.matches(key)) {
+        // the station screen hotkey and the menu (GUI) key close the screen too,
+        // not just escape; the hotkey is checked here instead of in the tick
+        // handler because keybind clicks are only registered while no screen
+        // is open
+        if (RadioKeybinds.OPEN_STATION_SCREEN.matches(key)
+                || this.minecraft.options.keyToggleGui.matches(key)) {
             this.onClose();
             return true;
         }

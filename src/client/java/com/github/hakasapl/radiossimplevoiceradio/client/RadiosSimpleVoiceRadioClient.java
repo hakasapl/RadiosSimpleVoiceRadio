@@ -41,7 +41,9 @@ public class RadiosSimpleVoiceRadioClient implements ClientModInitializer {
         // Register the radio station list screen hotkey
         RadioKeybinds.register();
 
-        // Open the radio station list screen when the hotkey is pressed
+        // Open the radio station list screen when the hotkey is pressed.
+        // Closing it when it is open is handled by the screen itself, because
+        // keybind clicks are only registered while no screen is open
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.gui.screen() != null) {
                 // only in game and only when no other screen is open

@@ -24,7 +24,7 @@
 			"com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin"
 		],
 		"modmenu": [
-			"com.github.hakasapl.radiossimplevoiceradio.client.RadioModMenuIntegration"
+			"com.github.hakasapl.radiossimplevoiceradio.client.cfg.RadioModMenuIntegration"
 		]
 	},
 	"depends": {
