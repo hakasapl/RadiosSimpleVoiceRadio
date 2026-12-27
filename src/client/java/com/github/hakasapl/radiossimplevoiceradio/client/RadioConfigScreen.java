@@ -1,7 +1,10 @@
 package com.github.hakasapl.radiossimplevoiceradio.client;
 
+import com.github.hakasapl.radiossimplevoiceradio.RadioServerConfig;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
+import net.minecraft.client.Options;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 
@@ -17,12 +20,28 @@ public class RadioConfigScreen extends OptionsSubScreen {
         @Override
         protected void addOptions() {
                 final RadioClientConfig config = RadioClientConfig.get();
+                final RadioServerConfig serverConfig = RadioServerConfig.get();
                 list.addSmall(
                                 OptionInstance.createBoolean("radios_simple_voice_radio.options.show_host_icon",
                                                 config.isShowIconWhenHosting(),
                                                 config::setShowIconWhenHosting),
                                 OptionInstance.createBoolean("radios_simple_voice_radio.options.show_tuned_icon",
                                                 config.isShowIconWhenTunedIn(),
-                                                config::setShowIconWhenTunedIn));
+                                                config::setShowIconWhenTunedIn),
+                                //
+                                // SERVER SIDE SETTINGS
+                                //
+                                new OptionInstance<>("radios_simple_voice_radio.options.max_stations_per_user",
+                                                OptionInstance.cachedConstantTooltip(Component
+                                                                .translatable("radios_simple_voice_radio.options.max_stations_per_user.tooltip")),
+                                                (caption, value) -> value == RadioServerConfig.UNLIMITED_STATIONS
+                                                                ? Options.genericValueLabel(caption,
+                                                                                Component.translatable(
+                                                                                                "radios_simple_voice_radio.options.max_stations_per_user.unlimited"))
+                                                                : Options.genericValueLabel(caption, value),
+                                                new OptionInstance.IntRange(RadioServerConfig.UNLIMITED_STATIONS,
+                                                                RadioServerConfig.MAX_STATIONS_PER_USER_CAP),
+                                                serverConfig.getMaxStationsPerUser(),
+                                                serverConfig::setMaxStationsPerUser));
         }
 }

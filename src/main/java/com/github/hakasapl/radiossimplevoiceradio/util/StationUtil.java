@@ -6,6 +6,29 @@ import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 
 public class StationUtil {
     /**
+     * Counts how many stations a player owns
+     * 
+     * @param owner Player whose stations to count
+     * @return Number of stations owned by the player
+     */
+    public static int countOwnedStations(RSVRPlayer owner) {
+        // get radiostation
+        final var saveState = PersistentState.getSingleton();
+        if (saveState == null) {
+            return 0;
+        }
+
+        int count = 0;
+        for (final var s : saveState.getStations()) {
+            if (s.getOwnerUUID() != null && s.getOwnerUUID().equals(owner.getUUID())) {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    /**
      * Helper that checks if a certain UUID is hosting any station
      * 
      * @param owner UUID of owner

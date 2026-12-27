@@ -23,6 +23,9 @@ public class RadiosSimpleVoiceRadio implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		// Load the server configuration
+		RadioServerConfig.init();
+
 		// Game Start
 		ServerTickEvents.END_SERVER_TICK.register((server) -> {
 			if (server == SERVER) {

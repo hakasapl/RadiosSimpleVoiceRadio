@@ -1,5 +1,6 @@
 package com.github.hakasapl.radiossimplevoiceradio.actions;
 
+import com.github.hakasapl.radiossimplevoiceradio.RadioServerConfig;
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
@@ -81,6 +82,16 @@ public class ActionsStation {
         final var pState = PersistentState.getSingleton();
         if (pState == null) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_persistent_state"), 1);
+        }
+
+        // enforce the server's per-user station limit (0 = unlimited)
+        final var maxStationsPerUser = RadioServerConfig.get().getMaxStationsPerUser();
+        if (maxStationsPerUser > 0
+                && StationUtil.countOwnedStations(invokePlayer) >= maxStationsPerUser) {
+            return new ActionResult(
+                    Component.translatable("radios_simple_voice_radio.station.add_limit_reached",
+                            maxStationsPerUser),
+                    1);
         }
 
         if (pState.addStation(newStation)) {
