@@ -1,9 +1,10 @@
-package com.github.hakasapl.radiossimplevoiceradio.client;
+package com.github.hakasapl.radiossimplevoiceradio.client.gui;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
+import com.github.hakasapl.radiossimplevoiceradio.client.state.RadioClientState;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioActionPayload;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;

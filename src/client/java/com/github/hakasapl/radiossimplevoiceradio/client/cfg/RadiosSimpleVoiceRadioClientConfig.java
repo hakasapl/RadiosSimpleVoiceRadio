@@ -1,4 +1,4 @@
-package com.github.hakasapl.radiossimplevoiceradio.client;
+package com.github.hakasapl.radiossimplevoiceradio.client.cfg;
 
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 
@@ -12,28 +12,29 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
-public class RadioClientConfig {
+
+public class RadiosSimpleVoiceRadioClientConfig {
 
     public static final Path FILE = FabricLoader.getInstance()
             .getConfigDir().resolve("radios-simple-voice-radio-client.json");
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-    private static RadioClientConfig instance;
+    private static RadiosSimpleVoiceRadioClientConfig instance;
 
     private boolean showIconWhenHosting = true;
 
     private boolean showIconWhenTunedIn = true;
 
-    private RadioClientConfig() {
+    private RadiosSimpleVoiceRadioClientConfig() {
     }
 
     public static void init() {
-        instance = new RadioClientConfig();
+        instance = new RadiosSimpleVoiceRadioClientConfig();
         instance.load();
     }
 
-    public static RadioClientConfig get() {
+    public static RadiosSimpleVoiceRadioClientConfig get() {
         if (instance == null) {
             init();
         }
@@ -69,7 +70,8 @@ public class RadioClientConfig {
         }
 
         try (Reader reader = Files.newBufferedReader(FILE)) {
-            final RadioClientConfig loaded = GSON.fromJson(reader, RadioClientConfig.class);
+            final RadiosSimpleVoiceRadioClientConfig loaded = GSON.fromJson(reader,
+                    RadiosSimpleVoiceRadioClientConfig.class);
             if (loaded != null) {
                 // assign directly to avoid triggering a save while loading
                 this.showIconWhenHosting = loaded.showIconWhenHosting;

@@ -4,6 +4,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
+import com.github.hakasapl.radiossimplevoiceradio.client.cfg.RadioKeybinds;
+import com.github.hakasapl.radiossimplevoiceradio.client.cfg.RadiosSimpleVoiceRadioClientConfig;
+import com.github.hakasapl.radiossimplevoiceradio.client.gui.RadioHudIndicator;
+import com.github.hakasapl.radiossimplevoiceradio.client.gui.RadioStationScreen;
+import com.github.hakasapl.radiossimplevoiceradio.client.state.RadioClientState;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
 import com.github.hakasapl.radiossimplevoiceradio.network.StationListPayload;
 import net.fabricmc.api.ClientModInitializer;
@@ -17,7 +22,7 @@ public class RadiosSimpleVoiceRadioClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         // Load the client configuration
-        RadioClientConfig.init();
+        RadiosSimpleVoiceRadioClientConfig.init();
 
         // Receive the tuned-state and host state from server
         ClientPlayNetworking.registerGlobalReceiver(RadioNetworking.TUNED_STATE,

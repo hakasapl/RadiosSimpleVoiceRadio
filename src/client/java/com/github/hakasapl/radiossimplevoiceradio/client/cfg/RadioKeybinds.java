@@ -1,4 +1,4 @@
-package com.github.hakasapl.radiossimplevoiceradio.client;
+package com.github.hakasapl.radiossimplevoiceradio.client.cfg;
 
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 

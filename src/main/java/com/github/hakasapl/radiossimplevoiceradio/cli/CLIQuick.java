@@ -6,11 +6,11 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.StringArgument;
 
-import com.github.hakasapl.radiossimplevoiceradio.RadioServerConfig;
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsCall;
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsStation;
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsText;
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsTune;
+import com.github.hakasapl.radiossimplevoiceradio.cfg.RadiosSimpleVoiceRadioConfig;
 
 /**
  * Quick command aliases that run the same actions as the longer /radio
@@ -46,7 +46,7 @@ public class CLIQuick {
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         // quick commands are optional, enabled by default in the server config
-        if (!RadioServerConfig.get().isQuickCommandsEnabled()) {
+        if (!RadiosSimpleVoiceRadioConfig.get().isQuickCommandsEnabled()) {
             return;
         }
 
@@ -122,7 +122,8 @@ public class CLIQuick {
                 }));
         dispatcher.register(cmdTextIn);
 
-        // CMD: textstation <callsign> <message> (alias for radio textstation <callsign> <message>)
+        // CMD: textstation <callsign> <message> (alias for radio textstation <callsign>
+        // <message>)
         var cmdTextStation = CMD_TEXTSTATION.then(Commands.argument("callsign", StringArgument.string())
                 .suggests(CLICommon.CALLSIGN_SUGGESTIONS_UP)
                 .then(Commands.argument("message", StringArgument.greedyString()).executes(context -> {

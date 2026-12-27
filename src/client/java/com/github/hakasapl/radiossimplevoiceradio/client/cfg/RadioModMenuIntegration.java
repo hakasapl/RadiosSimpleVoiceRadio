@@ -1,4 +1,4 @@
-package com.github.hakasapl.radiossimplevoiceradio.client;
+package com.github.hakasapl.radiossimplevoiceradio.client.cfg;
 
 import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;

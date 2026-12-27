@@ -11,6 +11,7 @@ import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.github.hakasapl.radiossimplevoiceradio.cfg.RadiosSimpleVoiceRadioConfig;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
 import com.github.hakasapl.radiossimplevoiceradio.state.DiscChannelManager;
 import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
@@ -24,7 +25,7 @@ public class RadiosSimpleVoiceRadio implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		// Load the server configuration
-		RadioServerConfig.init();
+		RadiosSimpleVoiceRadioConfig.init();
 
 		// Game Start
 		ServerTickEvents.END_SERVER_TICK.register((server) -> {

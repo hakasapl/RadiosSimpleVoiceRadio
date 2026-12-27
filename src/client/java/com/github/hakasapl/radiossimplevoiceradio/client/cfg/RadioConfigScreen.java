@@ -1,6 +1,6 @@
-package com.github.hakasapl.radiossimplevoiceradio.client;
+package com.github.hakasapl.radiossimplevoiceradio.client.cfg;
 
-import com.github.hakasapl.radiossimplevoiceradio.RadioServerConfig;
+import com.github.hakasapl.radiossimplevoiceradio.cfg.RadiosSimpleVoiceRadioConfig;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -19,8 +19,8 @@ public class RadioConfigScreen extends OptionsSubScreen {
 
         @Override
         protected void addOptions() {
-                final RadioClientConfig config = RadioClientConfig.get();
-                final RadioServerConfig serverConfig = RadioServerConfig.get();
+                final RadiosSimpleVoiceRadioClientConfig config = RadiosSimpleVoiceRadioClientConfig.get();
+                final RadiosSimpleVoiceRadioConfig serverConfig = RadiosSimpleVoiceRadioConfig.get();
                 list.addSmall(
                                 OptionInstance.createBoolean("radios_simple_voice_radio.options.show_host_icon",
                                                 config.isShowIconWhenHosting(),
@@ -34,19 +34,20 @@ public class RadioConfigScreen extends OptionsSubScreen {
                                 new OptionInstance<>("radios_simple_voice_radio.options.max_stations_per_user",
                                                 OptionInstance.cachedConstantTooltip(Component
                                                                 .translatable("radios_simple_voice_radio.options.max_stations_per_user.tooltip")),
-                                                (caption, value) -> value == RadioServerConfig.UNLIMITED_STATIONS
+                                                (caption, value) -> value == RadiosSimpleVoiceRadioConfig.UNLIMITED_STATIONS
                                                                 ? Options.genericValueLabel(caption,
                                                                                 Component.translatable(
                                                                                                 "radios_simple_voice_radio.options.max_stations_per_user.unlimited"))
                                                                 : Options.genericValueLabel(caption, value),
-                                                new OptionInstance.IntRange(RadioServerConfig.UNLIMITED_STATIONS,
-                                                                RadioServerConfig.MAX_STATIONS_PER_USER_CAP),
+                                                new OptionInstance.IntRange(
+                                                                RadiosSimpleVoiceRadioConfig.UNLIMITED_STATIONS,
+                                                                RadiosSimpleVoiceRadioConfig.MAX_STATIONS_PER_USER_CAP),
                                                 serverConfig.getMaxStationsPerUser(),
                                                 serverConfig::setMaxStationsPerUser),
-                                                OptionInstance.createBoolean("radios_simple_voice_radio.options.quick_commands",
-                                                                OptionInstance.cachedConstantTooltip(Component
-                                                                                .translatable("radios_simple_voice_radio.options.quick_commands.tooltip")),
-                                                                serverConfig.isQuickCommandsEnabled(),
-                                                                serverConfig::setQuickCommands));
+                                OptionInstance.createBoolean("radios_simple_voice_radio.options.quick_commands",
+                                                OptionInstance.cachedConstantTooltip(Component
+                                                                .translatable("radios_simple_voice_radio.options.quick_commands.tooltip")),
+                                                serverConfig.isQuickCommandsEnabled(),
+                                                serverConfig::setQuickCommands));
         }
 }

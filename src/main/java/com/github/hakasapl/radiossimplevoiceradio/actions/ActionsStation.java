@@ -1,7 +1,7 @@
 package com.github.hakasapl.radiossimplevoiceradio.actions;
 
-import com.github.hakasapl.radiossimplevoiceradio.RadioServerConfig;
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
+import com.github.hakasapl.radiossimplevoiceradio.cfg.RadiosSimpleVoiceRadioConfig;
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
@@ -85,7 +85,7 @@ public class ActionsStation {
         }
 
         // enforce the server's per-user station limit (0 = unlimited)
-        final var maxStationsPerUser = RadioServerConfig.get().getMaxStationsPerUser();
+        final var maxStationsPerUser = RadiosSimpleVoiceRadioConfig.get().getMaxStationsPerUser();
         if (maxStationsPerUser > 0
                 && StationUtil.countOwnedStations(invokePlayer) >= maxStationsPerUser) {
             return new ActionResult(

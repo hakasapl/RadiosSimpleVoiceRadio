@@ -1,6 +1,8 @@
-package com.github.hakasapl.radiossimplevoiceradio.client;
+package com.github.hakasapl.radiossimplevoiceradio.client.gui;
 
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
+import com.github.hakasapl.radiossimplevoiceradio.client.cfg.RadiosSimpleVoiceRadioClientConfig;
+import com.github.hakasapl.radiossimplevoiceradio.client.state.RadioClientState;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -23,7 +25,7 @@ public class RadioHudIndicator {
     }
 
     public static void render(GuiGraphicsExtractor context) {
-        final var config = RadioClientConfig.get();
+        final var config = RadiosSimpleVoiceRadioClientConfig.get();
         final boolean showHostIcon = RadioClientState.isHosting() && config.isShowIconWhenHosting();
         final boolean showTunedIcon = RadioClientState.isTunedIn() && config.isShowIconWhenTunedIn();
         if (!showHostIcon && !showTunedIcon) {

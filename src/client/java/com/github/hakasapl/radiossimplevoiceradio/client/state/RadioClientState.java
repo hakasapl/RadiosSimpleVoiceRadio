@@ -1,4 +1,4 @@
-package com.github.hakasapl.radiossimplevoiceradio.client;
+package com.github.hakasapl.radiossimplevoiceradio.client.state;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -9,10 +9,6 @@ public class RadioClientState {
     private static volatile String pendingCallsign = "";
     private static final CopyOnWriteArrayList<StationInfo> stations = new CopyOnWriteArrayList<>();
 
-    /**
-     * A single radio station entry as known to the client:
-     * its callsign and whether it is currently on the air
-     */
     public record StationInfo(String callsign, boolean isUp) {
     }
 

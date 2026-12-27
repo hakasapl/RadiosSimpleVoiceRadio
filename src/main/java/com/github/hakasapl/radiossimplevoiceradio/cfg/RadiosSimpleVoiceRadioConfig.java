@@ -1,5 +1,6 @@
-package com.github.hakasapl.radiossimplevoiceradio;
+package com.github.hakasapl.radiossimplevoiceradio.cfg;
 
+import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
@@ -12,7 +13,7 @@ import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-public class RadioServerConfig {
+public class RadiosSimpleVoiceRadioConfig {
 
     public static final Path FILE = FabricLoader.getInstance()
             .getConfigDir().resolve("radios-simple-voice-radio-server.json");
@@ -29,21 +30,21 @@ public class RadioServerConfig {
 
     public static final boolean DEFAULT_QUICK_COMMANDS = true;
 
-    private static RadioServerConfig instance;
+    private static RadiosSimpleVoiceRadioConfig instance;
 
     private int maxStationsPerUser = DEFAULT_MAX_STATIONS_PER_USER;
 
     private boolean quickCommands = DEFAULT_QUICK_COMMANDS;
 
-    private RadioServerConfig() {
+    private RadiosSimpleVoiceRadioConfig() {
     }
 
     public static void init() {
-        instance = new RadioServerConfig();
+        instance = new RadiosSimpleVoiceRadioConfig();
         instance.load();
     }
 
-    public static RadioServerConfig get() {
+    public static RadiosSimpleVoiceRadioConfig get() {
         if (instance == null) {
             init();
         }
@@ -85,7 +86,7 @@ public class RadioServerConfig {
         }
 
         try (Reader reader = Files.newBufferedReader(FILE)) {
-            final RadioServerConfig loaded = GSON.fromJson(reader, RadioServerConfig.class);
+            final RadiosSimpleVoiceRadioConfig loaded = GSON.fromJson(reader, RadiosSimpleVoiceRadioConfig.class);
             if (loaded != null) {
                 // assign directly to avoid triggering a save while loading.
                 // fields missing from older config files keep their defaults
