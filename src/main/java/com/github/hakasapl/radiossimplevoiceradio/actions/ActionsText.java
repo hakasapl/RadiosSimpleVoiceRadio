@@ -33,7 +33,7 @@ public final class ActionsText {
 
     private static ActionResult textIn(RSVRPlayer player, String message, RadioStation station) {
         if (!station.isUp()) {
-            return ActionResult.fail("error.station_down", station.getCallsign());
+            return ActionResult.fail("station.off_air", station.getCallsign());
         }
 
         // a command can be longer than a chat message, the packet cannot

@@ -51,6 +51,13 @@ public final class RadiosSimpleVoiceRadioClient implements ClientModInitializer 
     }
 
     /**
+     * Whether the server the player is on has this mod
+     */
+    public static boolean isOnServer() {
+        return ClientPlayNetworking.canSend(RadioNetworking.ACTION);
+    }
+
+    /**
      * Sends a packet, unless the server does not have this mod
      */
     public static void send(CustomPacketPayload payload) {

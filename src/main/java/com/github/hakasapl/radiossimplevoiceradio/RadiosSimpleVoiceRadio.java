@@ -24,7 +24,7 @@ public final class RadiosSimpleVoiceRadio implements ModInitializer {
     public static final String MOD_ID = "radios-simple-voice-radio";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
     // also read by the voice chat threads
-    private static volatile MinecraftServer server;
+    private static volatile @Nullable MinecraftServer server;
 
     @Override
     public void onInitialize() {

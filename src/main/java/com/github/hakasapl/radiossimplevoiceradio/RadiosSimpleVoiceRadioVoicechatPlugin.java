@@ -30,7 +30,7 @@ public final class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlu
     public static final String RADIO_STATIC_CATEGORY = "rsvr_static";
     public static final String RADIO_DISC_CATEGORY = "rsvr_disc";
 
-    private static volatile VoicechatServerApi voicechatServerApi;
+    private static volatile @Nullable VoicechatServerApi voicechatServerApi;
 
     /**
      * The voice chat API, or null before the voice chat server has started
@@ -58,19 +58,25 @@ public final class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlu
 
     private void onServerStarted(VoicechatServerStartedEvent event) {
         final var serverApi = event.getVoicechat();
-        registerCategory(serverApi, RADIO_STATIC_CATEGORY, "Radio",
-                "The volume of directly tuned-in radio stations", "/category_radio.png");
-        registerCategory(serverApi, RADIO_DISC_CATEGORY, "Radio Discs",
-                "The volume of music disc tuned radio stations", "/category_radio_disc.png");
+        registerCategory(serverApi, RADIO_STATIC_CATEGORY, "category.radio", "Radio",
+                "The volume of directly tuned-in radio stations", "radio.png");
+        registerCategory(serverApi, RADIO_DISC_CATEGORY, "category.radio_disc", "Radio Discs",
+                "The volume of music disc tuned radio stations", "radio_disc.png");
         voicechatServerApi = serverApi;
     }
 
-    private static void registerCategory(VoicechatServerApi serverApi, String id, String name, String description,
-            String icon) {
+    /**
+     * The name and description are for players who do not have the translation
+     */
+    private static void registerCategory(VoicechatServerApi serverApi, String id, String key, String name,
+            String description, String icon) {
+        final var translationKey = ChatUtil.KEY_PREFIX + key;
         serverApi.registerVolumeCategory(serverApi.volumeCategoryBuilder()
                 .setId(id)
                 .setName(name)
+                .setNameTranslationKey(translationKey)
                 .setDescription(description)
+                .setDescriptionTranslationKey(translationKey + ".description")
                 .setIcon(readIcon(icon))
                 .build());
     }
@@ -124,9 +130,11 @@ public final class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlu
     }
 
     /**
-     * Reads a 16x16 icon
+     * Reads a 16x16 icon. A server has no resource packs, so it comes straight
+     * from the jar.
      */
-    private static int @Nullable [][] readIcon(String path) {
+    private static int @Nullable [][] readIcon(String fileName) {
+        final var path = "/assets/" + RadiosSimpleVoiceRadio.MOD_ID + "/textures/category/" + fileName;
         try (var stream = RadiosSimpleVoiceRadioVoicechatPlugin.class.getResourceAsStream(path)) {
             final var image = ImageIO.read(stream);
             final var icon = new int[16][16];

@@ -3,6 +3,7 @@ package com.github.hakasapl.radiossimplevoiceradio.client.gui;
 import com.github.hakasapl.radiossimplevoiceradio.client.RadiosSimpleVoiceRadioClient;
 import com.github.hakasapl.radiossimplevoiceradio.client.cfg.RadioKeybinds;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioActionPayload;
+import com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
@@ -10,6 +11,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -35,8 +37,8 @@ public abstract class RadioScreen extends Screen {
         super(title);
     }
 
-    protected static Component text(String key) {
-        return Component.translatable("radios_simple_voice_radio.screen." + key);
+    protected static MutableComponent text(String key) {
+        return ChatUtil.tr("screen." + key);
     }
 
     @Override

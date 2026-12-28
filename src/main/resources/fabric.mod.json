@@ -1,40 +1,40 @@
 {
-	"schemaVersion": 1,
-	"id": "radios-simple-voice-radio",
-	"version": "${version}",
-	"name": "RadiosSimpleVoiceRadio",
-	"description": "RadioIron's vision of a simple voice chat radio mod",
-	"authors": [
-		"hakasapl"
-	],
-	"contact": {
-		"sources": "https://github.com/hakasapl/RadiosSimpleVoiceRadio"
-	},
-	"license": "MIT",
-	"icon": "icon.png",
-	"environment": "*",
-	"entrypoints": {
-		"main": [
-			"com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio"
-		],
-		"client": [
-			"com.github.hakasapl.radiossimplevoiceradio.client.RadiosSimpleVoiceRadioClient"
-		],
-		"voicechat": [
-			"com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin"
-		],
-		"modmenu": [
-			"com.github.hakasapl.radiossimplevoiceradio.client.cfg.RadioModMenuIntegration"
-		]
-	},
-	"depends": {
-		"fabricloader": ">=${loader_version}",
-		"minecraft": "${minecraft_dependency}",
-		"fabric-api": ">=${fabric_version}",
-		"voicechat_api": ">=${voicechat_api_version}",
-		"java": ">=${java_version}"
-	},
-	"mixins": [
-		"radios-simple-voice-radio.mixins.json"
-	]
+    "schemaVersion": 1,
+    "id": "radios-simple-voice-radio",
+    "version": "${version}",
+    "name": "Radio's Simple Voice Radio",
+    "description": "RadioIron's vision of a simple voice chat radio mod",
+    "authors": [
+        "hakasapl"
+    ],
+    "contact": {
+        "sources": "https://github.com/hakasapl/RadiosSimpleVoiceRadio"
+    },
+    "license": "MIT",
+    "icon": "icon.png",
+    "environment": "*",
+    "entrypoints": {
+        "main": [
+            "com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio"
+        ],
+        "client": [
+            "com.github.hakasapl.radiossimplevoiceradio.client.RadiosSimpleVoiceRadioClient"
+        ],
+        "voicechat": [
+            "com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin"
+        ],
+        "modmenu": [
+            "com.github.hakasapl.radiossimplevoiceradio.client.cfg.RadioModMenuIntegration"
+        ]
+    },
+    "depends": {
+        "fabricloader": ">=${loader_version}",
+        "minecraft": "${minecraft_dependency}",
+        "fabric-api": ">=${fabric_version}",
+        "voicechat_api": ">=${voicechat_api_version}",
+        "java": ">=${java_version}"
+    },
+    "mixins": [
+        "radios-simple-voice-radio.mixins.json"
+    ]
 }

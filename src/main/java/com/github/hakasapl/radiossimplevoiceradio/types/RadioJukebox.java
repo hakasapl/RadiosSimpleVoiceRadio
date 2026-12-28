@@ -4,6 +4,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.jspecify.annotations.Nullable;
+
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin;
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.util.RadioDisc;
@@ -30,11 +32,11 @@ public final class RadioJukebox {
 
     // the disc in the jukebox (null if it is not a radio disc), and the item
     // data it was read from, so it is only read again when that changes
-    private CustomData discData;
-    private RadioDisc disc;
+    private @Nullable CustomData discData;
+    private @Nullable RadioDisc disc;
 
     // the station that is playing right now, null while off the air
-    private RadioStation station;
+    private @Nullable RadioStation station;
 
     // used by the voice chat thread; one channel per speaker, like the station
     private final Map<UUID, LocationalAudioChannel> channels = new ConcurrentHashMap<>();
@@ -99,7 +101,7 @@ public final class RadioJukebox {
         }
     }
 
-    private LocationalAudioChannel createChannel() {
+    private @Nullable LocationalAudioChannel createChannel() {
         final var serverApi = RadiosSimpleVoiceRadioVoicechatPlugin.getServerApi();
         final var pos = jukebox.getBlockPos();
         final var channel = serverApi.createLocationalAudioChannel(

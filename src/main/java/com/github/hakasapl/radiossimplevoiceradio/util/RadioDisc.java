@@ -17,9 +17,9 @@ import net.minecraft.world.item.component.TooltipDisplay;
  * What a radio disc is set to
  */
 public record RadioDisc(String callsign, int range) {
-    public static final int DEFAULT_RANGE = 32;
     public static final int MIN_RANGE = 1;
     public static final int MAX_RANGE = 256;
+    private static final int DEFAULT_RANGE = 32;
 
     // NBT keys
     private static final String TAG_CALLSIGN = "rsvr_callsign";
@@ -65,7 +65,7 @@ public record RadioDisc(String callsign, int range) {
      * not know the stations of a remote server, there this is always false.
      */
     public static boolean isOffAir(ItemStack stack) {
-        final var disc = PersistentState.getSingleton() == null ? null : of(stack);
+        final var disc = PersistentState.isLoaded() ? of(stack) : null;
         if (disc == null) {
             return false;
         }

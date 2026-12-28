@@ -1,6 +1,7 @@
 package com.github.hakasapl.radiossimplevoiceradio.client.cfg;
 
 import com.github.hakasapl.radiossimplevoiceradio.cfg.RadiosSimpleVoiceRadioConfig;
+import com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
@@ -10,12 +11,12 @@ import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.network.chat.Component;
 
 public final class RadioConfigScreen extends OptionsSubScreen {
-    private static final String KEY_PREFIX = "radios_simple_voice_radio.options.";
+    private static final String KEY_PREFIX = ChatUtil.KEY_PREFIX + "options.";
     private static final String KEY_MAX_STATIONS = KEY_PREFIX + "max_stations_per_user";
     private static final String KEY_QUICK_COMMANDS = KEY_PREFIX + "quick_commands";
 
     public RadioConfigScreen(Screen parent) {
-        super(parent, Minecraft.getInstance().options, Component.translatable(KEY_PREFIX + "title"));
+        super(parent, Minecraft.getInstance().options, RadioKeybinds.RADIO_CATEGORY.label());
     }
 
     @Override

@@ -3,7 +3,9 @@ package com.github.hakasapl.radiossimplevoiceradio.cli;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
+import java.util.Collection;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsCall;
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsDisc;
@@ -14,6 +16,7 @@ import com.github.hakasapl.radiossimplevoiceradio.cfg.RadiosSimpleVoiceRadioConf
 import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
+import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 import com.github.hakasapl.radiossimplevoiceradio.util.RadioDisc;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
@@ -26,7 +29,9 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.arguments.selector.EntitySelector;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.suggestions.SuggestionProviders;
+import net.minecraft.server.level.ServerPlayer;
 
 public final class RadioCommands {
     @FunctionalInterface
@@ -62,13 +67,13 @@ public final class RadioCommands {
                         .then(literal("add").then(argument("callsign", StringArgument.string())
                                 .executes(asPlayer((player, context) -> ActionsStation.stationAdd(player,
                                         getCallsign(context))))))
-                        .then(literal("del").then(callsign(CallSignSuggestion.ALL)
+                        .then(literal("del").then(callsign(CallSignSuggestion.OWN)
                                 .executes(asPlayer((player, context) -> ActionsStation.stationDel(player,
                                         getCallsign(context))))))
-                        .then(literal("up").then(callsign(CallSignSuggestion.ALL)
+                        .then(literal("up").then(callsign(CallSignSuggestion.OWN)
                                 .executes(asPlayer((player, context) -> ActionsStation.stationUp(player,
                                         getCallsign(context))))))
-                        .then(literal("down").then(callsign(CallSignSuggestion.ALL)
+                        .then(literal("down").then(callsign(CallSignSuggestion.OWN)
                                 .executes(asPlayer((player, context) -> ActionsStation.stationDown(player,
                                         getCallsign(context)))))))
                 .then(literal("tune")
@@ -80,9 +85,11 @@ public final class RadioCommands {
                                 .then(callsign(CallSignSuggestion.UP).executes(CALL_IN)))
                         .then(literal("end")
                                 .executes(CALL_OUT)
-                                .then(target().executes(onTarget(ActionsCall::callOut))))
-                        .then(literal("accept").then(target().executes(onTarget(ActionsCall::callAccept))))
-                        .then(literal("deny").then(target().executes(onTarget(ActionsCall::callDeny))))
+                                .then(caller(RadioStation::getCallers).executes(onTarget(ActionsCall::callOut))))
+                        .then(literal("accept").then(caller(RadioStation::getPendingCallers)
+                                .executes(onTarget(ActionsCall::callAccept))))
+                        .then(literal("deny").then(caller(RadioStation::getPendingCallers)
+                                .executes(onTarget(ActionsCall::callDeny))))
                         .then(literal("list")
                                 .executes(asPlayer((player, context) -> ActionsCall.callList(player))))
                         .then(literal("pending")
@@ -155,7 +162,22 @@ public final class RadioCommands {
         return StringArgument.getString(context, "message");
     }
 
-    private static RequiredArgumentBuilder<CommandSourceStack, EntitySelector> target() {
-        return argument("player", EntityArgument.player());
+    /**
+     * A player argument that suggests callers of the station the player is
+     * hosting
+     */
+    private static RequiredArgumentBuilder<CommandSourceStack, EntitySelector> caller(
+            Function<RadioStation, Collection<RSVRPlayer>> callers) {
+        return argument("player", EntityArgument.player())
+                .suggests(SuggestionProviders.serverOnly((server, context, builder) -> {
+                    final var host = context.getSource().entity() instanceof ServerPlayer player
+                            ? PlayerList.get(player)
+                            : null;
+                    final var station = host == null ? null : host.getHostedStation();
+                    return station == null
+                            ? builder.buildFuture()
+                            : SuggestionContext.suggest(callers.apply(station).stream().map(RSVRPlayer::getUsername),
+                                    builder);
+                }));
     }
 }

@@ -19,7 +19,7 @@ public final class ActionsTune {
         }
 
         if (!station.isUp()) {
-            return ActionResult.fail("error.station_down", station.getCallsign());
+            return ActionResult.fail("station.off_air", station.getCallsign());
         }
 
         if (player.getTunedStation() == station) {
@@ -27,7 +27,7 @@ public final class ActionsTune {
         }
 
         if (player.getLiveStation() != null) {
-            return ActionResult.fail("tune.in_hosting");
+            return ActionResult.fail("error.on_air");
         }
 
         station.addListener(player);
@@ -41,6 +41,6 @@ public final class ActionsTune {
         final boolean callEnded = ActionsCall.hangUp(player) != null;
         final var station = player.getTunedStation();
         final boolean tunedOut = station != null && station.removeListener(player);
-        return callEnded || tunedOut ? ActionResult.ok("tune.out_success") : ActionResult.fail("tune.out_nothing");
+        return callEnded || tunedOut ? ActionResult.ok("tune.out_success") : ActionResult.fail("error.not_tuned_in");
     }
 }

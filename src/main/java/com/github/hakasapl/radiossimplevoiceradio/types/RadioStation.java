@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
+import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
@@ -35,12 +36,13 @@ public final class RadioStation {
 
     // STATIC VARS (they do not change across sessions)
     private final String callsign;
-    private final String owner;
-    private final UUID ownerUUID;
+    private final @Nullable UUID ownerUUID;
+    // the owner's last known name
+    private String owner;
 
     // DYNAMIC VARS (they are reset and change on every session)
     // the station is up while it has a host
-    private volatile RSVRPlayer host;
+    private volatile @Nullable RSVRPlayer host;
     private final Set<RSVRPlayer> listeners = new LinkedHashSet<>();
     private final Set<RSVRPlayer> callers = new LinkedHashSet<>();
     private final Set<RSVRPlayer> pendingCallers = new LinkedHashSet<>();
@@ -50,7 +52,7 @@ public final class RadioStation {
     // cannot share one.
     private final Map<UUID, StaticAudioChannel> speakerChannels = new ConcurrentHashMap<>();
 
-    public RadioStation(String callsign, String owner, UUID ownerUUID) {
+    public RadioStation(String callsign, String owner, @Nullable UUID ownerUUID) {
         this.callsign = callsign;
         this.owner = owner;
         this.ownerUUID = ownerUUID;
@@ -76,6 +78,10 @@ public final class RadioStation {
         return owner;
     }
 
+    /**
+     * The owner, or null if the saved data is corrupted
+     */
+    @Nullable
     public UUID getOwnerUUID() {
         return ownerUUID;
     }
@@ -110,6 +116,12 @@ public final class RadioStation {
         }
 
         host = newHost;
+        // only the owner can host, and may have changed their name
+        if (!owner.equals(newHost.getUsername())) {
+            owner = newHost.getUsername();
+            PersistentState.markChanged();
+        }
+
         leaveTunedStation(newHost);
         RadioNetworking.syncPlayerState(newHost);
         RadioNetworking.syncStationList();

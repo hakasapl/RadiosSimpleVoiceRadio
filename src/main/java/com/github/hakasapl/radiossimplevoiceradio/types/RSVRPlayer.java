@@ -22,10 +22,10 @@ public final class RSVRPlayer {
 
     // What the player is doing. Only RadioStation changes these, together with
     // its own lists, so a player can never be in two places at once.
-    private RadioStation tunedStation;
-    private RadioStation pendingStation;
+    private @Nullable RadioStation tunedStation;
+    private @Nullable RadioStation pendingStation;
     // also read by the voice chat threads
-    private volatile RadioStation liveStation;
+    private volatile @Nullable RadioStation liveStation;
 
     // whether the player's client currently shows the host log panel
     private boolean hostPanelVisible = false;
@@ -68,11 +68,25 @@ public final class RSVRPlayer {
     }
 
     public boolean isInVoiceGroup() {
-        // a connection only knows the group from when it was created, so this
-        // needs a fresh one
-        final var serverApi = RadiosSimpleVoiceRadioVoicechatPlugin.getServerApi();
-        final var connection = serverApi == null ? null : serverApi.getConnectionOf(uuid);
+        final var connection = getCurrentConnection();
         return connection != null && connection.isInGroup();
+    }
+
+    /**
+     * Whether the player can neither hear nor be heard, because they disabled
+     * voice chat or did not finish its first-time setup
+     */
+    public boolean isVoiceChatDisabled() {
+        final var connection = getCurrentConnection();
+        return connection != null && connection.isDisabled();
+    }
+
+    // a connection only knows the state from when it was created, so this needs
+    // a fresh one
+    @Nullable
+    private VoicechatConnection getCurrentConnection() {
+        final var serverApi = RadiosSimpleVoiceRadioVoicechatPlugin.getServerApi();
+        return serverApi == null ? null : serverApi.getConnectionOf(uuid);
     }
 
     /**

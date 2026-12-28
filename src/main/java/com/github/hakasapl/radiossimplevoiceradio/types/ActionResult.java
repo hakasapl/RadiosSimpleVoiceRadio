@@ -29,6 +29,6 @@ public record ActionResult(Component message, boolean success) {
         }
 
         source.sendFailure(message);
-        return -1;
+        return 0;
     }
 }

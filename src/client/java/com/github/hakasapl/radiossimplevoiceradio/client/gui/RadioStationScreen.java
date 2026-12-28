@@ -3,6 +3,8 @@ package com.github.hakasapl.radiossimplevoiceradio.client.gui;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import com.github.hakasapl.radiossimplevoiceradio.client.RadiosSimpleVoiceRadioClient;
 import com.github.hakasapl.radiossimplevoiceradio.client.state.RadioClientState;
 import com.github.hakasapl.radiossimplevoiceradio.network.PlayerStatePayload;
@@ -10,10 +12,12 @@ import com.github.hakasapl.radiossimplevoiceradio.network.RadioActionPayload;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioActionPayload.Action;
 import com.github.hakasapl.radiossimplevoiceradio.network.StationListPayload;
 import com.github.hakasapl.radiossimplevoiceradio.network.StationListPayload.StationInfo;
+import com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 /**
  * The list of all stations, with buttons to tune into or call the picked one.
@@ -82,19 +86,27 @@ public final class RadioStationScreen extends RadioScreen {
         for (final var station : this.shownStations.stations()) {
             final var callsign = station.callsign();
             final int color = station.isUp() ? COLOR_WHITE : COLOR_GRAY;
-            rows.add(new RadioList.SelectRow(
+            rows.add(new RadioList.SelectRow(callsign,
                     Component.literal(callsign)
                             .withColor(callsign.equals(this.shownPlayer.tuned()) ? COLOR_GREEN : color),
-                    text(station.isUp() ? "station_list.on_air" : "station_list.offline").copy().withColor(color),
+                    text(station.isUp() ? "station_list.on_air" : "station_list.off_air").withColor(color),
                     () -> callsign.equals(this.selected),
                     () -> this.select(callsign),
                     () -> this.tuneIn(station)));
         }
         if (rows.isEmpty()) {
-            rows.add(new RadioList.TextRow(Component.translatable("radios_simple_voice_radio.station.list_empty")
-                    .withColor(COLOR_GRAY)));
+            rows.add(new RadioList.TextRow(this.emptyMessage().withColor(COLOR_GRAY)));
         }
         this.list.replaceEntries(rows);
+    }
+
+    private MutableComponent emptyMessage() {
+        if (!RadiosSimpleVoiceRadioClient.isOnServer()) {
+            return text("station_list.not_on_server");
+        }
+
+        return this.shownStations == RadioClientState.UNKNOWN_STATIONS ? text("station_list.loading")
+                : ChatUtil.tr("station.list_empty");
     }
 
     private void select(String callsign) {
@@ -130,10 +142,10 @@ public final class RadioStationScreen extends RadioScreen {
             this.addFooterButton(1, text("station_list.cancel_pending_call"), RadioButton.TINT_YELLOW,
                     Action.CALL_OUT, "");
         } else if (isOnCall) {
-            this.addFooterButton(1, text("station_list.end_call"), RadioButton.TINT_RED, Action.CALL_OUT, "");
+            this.addFooterButton(1, ChatUtil.tr("call.end"), RadioButton.TINT_RED, Action.CALL_OUT, "");
         } else if (other != null) {
             // once it is up, the host log replaces this screen
-            this.addFooterButton(1, text("station_list.start_broadcasting"), RadioButton.TINT_NONE, Action.STATION_UP,
+            this.addFooterButton(1, text("station_list.go_on_air"), RadioButton.TINT_NONE, Action.STATION_UP,
                     this.selected).active = !other.isUp() && other.canOperate();
         } else if (isTuned) {
             this.addFooterButton(1, text("station_list.call_in"), RadioButton.TINT_NONE, Action.CALL_IN, "");
@@ -150,7 +162,7 @@ public final class RadioStationScreen extends RadioScreen {
         return this.addRenderableWidget(button);
     }
 
-    private StationInfo findSelected() {
+    private @Nullable StationInfo findSelected() {
         for (final var station : this.shownStations.stations()) {
             if (station.callsign().equals(this.selected)) {
                 return station;

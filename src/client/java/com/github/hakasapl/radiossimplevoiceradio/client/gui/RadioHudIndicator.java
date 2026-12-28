@@ -44,7 +44,7 @@ public final class RadioHudIndicator {
         final int iconX = x + (BOX_SIZE - ICON_SIZE) / 2;
         final int iconY = y + ICON_TOP_PAD;
 
-        // hosting takes precedence over tuned-in, like before
+        // being on the air takes precedence over being tuned in
         final var texture = showHostIcon ? TOWER_TEXTURE : RADIO_TEXTURE;
         context.blit(texture, iconX, iconY, iconX + ICON_SIZE, iconY + ICON_SIZE, 0, 1, 0, 1);
 

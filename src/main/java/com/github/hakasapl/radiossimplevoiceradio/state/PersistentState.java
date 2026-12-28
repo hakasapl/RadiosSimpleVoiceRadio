@@ -28,7 +28,7 @@ public final class PersistentState extends SavedData {
             null);
 
     // set while a server is running
-    private static volatile PersistentState instance;
+    private static volatile @Nullable PersistentState instance;
 
     // in singleplayer the jukebox menu also reads this from the client thread
     private final List<RadioStation> stations = new CopyOnWriteArrayList<>();
@@ -53,9 +53,11 @@ public final class PersistentState extends SavedData {
         instance = null;
     }
 
-    @Nullable
-    public static PersistentState getSingleton() {
-        return instance;
+    /**
+     * Whether a server is running, which on a client is only in singleplayer
+     */
+    public static boolean isLoaded() {
+        return instance != null;
     }
 
     /**
@@ -77,21 +79,36 @@ public final class PersistentState extends SavedData {
         return null;
     }
 
-    public boolean addStation(RadioStation station) {
-        if (findStation(station.getCallsign()) != null) {
+    /**
+     * @return false if the callsign is taken
+     */
+    public static boolean addStation(RadioStation station) {
+        final var state = instance;
+        if (state == null || findStation(station.getCallsign()) != null) {
             return false;
         }
 
-        stations.add(station);
-        setDirty();
+        state.stations.add(station);
+        state.setDirty();
         RadioNetworking.syncStationList();
         return true;
     }
 
-    public void removeStation(RadioStation station) {
-        if (stations.remove(station)) {
-            setDirty();
+    public static void removeStation(RadioStation station) {
+        final var state = instance;
+        if (state != null && state.stations.remove(station)) {
+            state.setDirty();
             RadioNetworking.syncStationList();
+        }
+    }
+
+    /**
+     * Saves the stations with the next world save
+     */
+    public static void markChanged() {
+        final var state = instance;
+        if (state != null) {
+            state.setDirty();
         }
     }
 }

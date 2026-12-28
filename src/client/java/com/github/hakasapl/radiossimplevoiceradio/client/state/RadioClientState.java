@@ -18,8 +18,11 @@ public final class RadioClientState {
     // rolling text log for the host's text log panel
     private static final int MAX_TEXT_ENTRIES = 100;
 
+    // until the server sends the list, which it does when the screen opens
+    public static final StationListPayload UNKNOWN_STATIONS = new StationListPayload(List.of());
+
     private static PlayerStatePayload player = PlayerStatePayload.EMPTY;
-    private static StationListPayload stations = new StationListPayload(List.of());
+    private static StationListPayload stations = UNKNOWN_STATIONS;
     private static HostCallLogPayload callLog = HostCallLogPayload.EMPTY;
     private static List<HostTextEntryPayload> textLog = List.of();
 
@@ -54,7 +57,7 @@ public final class RadioClientState {
 
     public static void reset() {
         setPlayer(PlayerStatePayload.EMPTY);
-        stations = new StationListPayload(List.of());
+        stations = UNKNOWN_STATIONS;
     }
 
     public static PlayerStatePayload getPlayer() {

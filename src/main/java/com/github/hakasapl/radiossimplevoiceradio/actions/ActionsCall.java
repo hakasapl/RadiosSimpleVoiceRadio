@@ -36,7 +36,11 @@ public final class ActionsCall {
 
     private static ActionResult callIn(RSVRPlayer player, RadioStation station) {
         if (player.getLiveStation() != null) {
-            return ActionResult.fail("call.in_elsewhere");
+            return ActionResult.fail("error.on_air");
+        }
+
+        if (player.isVoiceChatDisabled()) {
+            return ActionResult.fail("error.voicechat_disabled");
         }
 
         if (player.isInVoiceGroup()) {
@@ -45,12 +49,11 @@ public final class ActionsCall {
 
         final var pendingStation = player.getPendingStation();
         if (pendingStation != null) {
-            return ActionResult.fail(
-                    pendingStation == station ? "call.in_pending_here" : "call.in_pending_elsewhere");
+            return ActionResult.fail("call.in_pending", pendingStation.getCallsign());
         }
 
         if (!station.addPendingCaller(player)) {
-            return ActionResult.fail("error.station_down", station.getCallsign());
+            return ActionResult.fail("station.off_air", station.getCallsign());
         }
 
         station.notifyHost(tr("call.incoming", player.getUsername())
@@ -111,8 +114,8 @@ public final class ActionsCall {
             return error;
         }
 
-        if (caller.getLiveStation() != null) {
-            return ActionResult.fail("call.accept_hosting", caller.getUsername());
+        if (caller.isVoiceChatDisabled()) {
+            return ActionResult.fail("call.accept_voicechat_disabled", caller.getUsername());
         }
 
         if (caller.isInVoiceGroup()) {
@@ -141,7 +144,7 @@ public final class ActionsCall {
 
         station.removePendingCaller(caller);
 
-        final var message = tr("call.deny_success", caller.getUsername(), station.getCallsign())
+        final var message = tr("call.denied", caller.getUsername(), station.getCallsign())
                 .withStyle(ChatFormatting.DARK_RED);
         caller.sendMessage(message);
         return ActionResult.ok(message);
@@ -169,7 +172,7 @@ public final class ActionsCall {
         final var lines = new ArrayList<Component>();
         for (final var caller : station.getCallers()) {
             lines.add(Component.literal(caller.getUsername() + " ")
-                    .append(ChatUtil.commandLink(tr("link.end_call"), "/radio call end", caller.getUsername())));
+                    .append(ChatUtil.commandLink(tr("call.end"), "/radio call end", caller.getUsername())));
         }
         return ChatUtil.list(tr("call.list_header").withStyle(ChatFormatting.YELLOW), lines, "call.list_empty");
     }
@@ -200,7 +203,7 @@ public final class ActionsCall {
     }
 
     private static Component callEndedMessage(RSVRPlayer caller, RadioStation station) {
-        return tr("call.out_success", caller.getUsername(), station.getCallsign())
+        return tr("call.ended", caller.getUsername(), station.getCallsign())
                 .withStyle(ChatFormatting.DARK_GRAY);
     }
 
@@ -223,8 +226,8 @@ public final class ActionsCall {
 
     private static MutableComponent answerLinks(RSVRPlayer caller) {
         return Component.empty()
-                .append(ChatUtil.commandLink(tr("link.accept"), "/radio call accept", caller.getUsername()))
+                .append(ChatUtil.commandLink(tr("call.accept"), "/radio call accept", caller.getUsername()))
                 .append(" / ")
-                .append(ChatUtil.commandLink(tr("link.deny"), "/radio call deny", caller.getUsername()));
+                .append(ChatUtil.commandLink(tr("call.deny"), "/radio call deny", caller.getUsername()));
     }
 }

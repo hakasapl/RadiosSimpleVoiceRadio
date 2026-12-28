@@ -52,26 +52,20 @@ public final class ActionsStation {
             return ActionResult.fail("station.add_invalid_callsign");
         }
 
-        final var state = PersistentState.getSingleton();
-        if (state == null) {
-            return ActionResult.fail("error.no_persistent_state");
-        }
-
         final var limit = RadiosSimpleVoiceRadioConfig.get().getMaxStationsPerUser();
         if (limit > RadiosSimpleVoiceRadioConfig.UNLIMITED_STATIONS
                 && countOwnedStations(player) >= limit) {
             return ActionResult.fail("station.add_limit_reached", limit);
         }
 
-        return state.addStation(new RadioStation(callsign, player.getUsername(), player.getUUID()))
+        return PersistentState.addStation(new RadioStation(callsign, player.getUsername(), player.getUUID()))
                 ? ActionResult.ok("station.add_success", callsign)
                 : ActionResult.fail("station.add_exists", callsign);
     }
 
     public static ActionResult stationDel(RSVRPlayer player, String callsign) {
-        final var state = PersistentState.getSingleton();
         final var station = PersistentState.findStation(callsign);
-        if (state == null || station == null) {
+        if (station == null) {
             return ActionResult.fail("error.station_missing", callsign);
         }
 
@@ -80,10 +74,10 @@ public final class ActionsStation {
         }
 
         if (station.isUp()) {
-            return ActionResult.fail("station.del_station_is_up");
+            return ActionResult.fail("station.del_station_is_up", station.getCallsign());
         }
 
-        state.removeStation(station);
+        PersistentState.removeStation(station);
         return ActionResult.ok("station.delete_success", station.getCallsign());
     }
 
@@ -101,7 +95,11 @@ public final class ActionsStation {
         }
 
         if (player.getLiveStation() != null) {
-            return ActionResult.fail("error.hosting_or_calledin");
+            return ActionResult.fail("error.on_air");
+        }
+
+        if (player.isVoiceChatDisabled()) {
+            return ActionResult.fail("error.voicechat_disabled");
         }
 
         if (player.isInVoiceGroup()) {
@@ -113,15 +111,11 @@ public final class ActionsStation {
             return ActionResult.fail("station.up_call_pending");
         }
 
-        if (station.isUp()) {
-            return ActionResult.fail("station.up_already");
-        }
-
         if (!station.bringUp(player)) {
             return ActionResult.fail("station.up_generic_fail", station.getCallsign());
         }
 
-        return ActionResult.ok("station.up_success", station.getCallsign());
+        return ActionResult.ok("station.on_air", station.getCallsign());
     }
 
     public static ActionResult stationDown(RSVRPlayer player, String callsign) {
@@ -135,11 +129,11 @@ public final class ActionsStation {
         }
 
         if (!station.isUp()) {
-            return ActionResult.fail("station.down_already");
+            return ActionResult.fail("station.off_air", station.getCallsign());
         }
 
         station.bringDown();
-        return ActionResult.ok("station.down_success", station.getCallsign());
+        return ActionResult.ok("station.off_air", station.getCallsign());
     }
 
     private static long countOwnedStations(RSVRPlayer player) {

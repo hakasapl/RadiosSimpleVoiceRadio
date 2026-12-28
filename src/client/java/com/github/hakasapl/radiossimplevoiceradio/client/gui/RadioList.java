@@ -1,5 +1,6 @@
 package com.github.hakasapl.radiossimplevoiceradio.client.gui;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -30,7 +31,6 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
     private static final int BUTTON_GAP = 4;
     private static final int BUTTON_PADDING = 5;
     // of vanilla list entries, on every side
-    private static final int CONTENT_PADDING = 2;
     private static final int COLOR_TEXT = 0xFFFFFFFF;
     private static final int COLOR_SELECTION = 0xFF808080;
     private static final int COLOR_SELECTION_FILL = 0xFF000000;
@@ -65,6 +65,30 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
 
     @Override
     protected void extractListSeparators(GuiGraphicsExtractor gui) {
+    }
+
+    // vanilla would leave the focus on a removed row, where the keyboard still
+    // presses its buttons
+    @Override
+    public void replaceEntries(Collection<Row> rows) {
+        final var focusedId = this.getFocused() instanceof SelectRow row && row.button.isFocused() ? row.id : null;
+        final double scroll = this.scrollAmount();
+        this.setFocused(null);
+        super.replaceEntries(rows);
+
+        for (final var row : rows) {
+            if (row instanceof SelectRow selectRow && selectRow.id.equals(focusedId)) {
+                selectRow.setFocused(selectRow.button);
+                this.setFocused(selectRow);
+            }
+        }
+
+        // focusing a row can scroll to it
+        this.setScrollAmount(scroll);
+    }
+
+    boolean isScrolledToBottom() {
+        return this.scrollAmount() >= this.maxScrollAmount();
     }
 
     void scrollToBottom() {
@@ -162,10 +186,13 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
      * narrator.
      */
     static class SelectRow extends Row {
+        // the row with the same id keeps the focus when the list is replaced
+        private final String id;
         private final Button button;
 
-        SelectRow(Component left, Component right, BooleanSupplier selected, Runnable onSelect,
+        SelectRow(String id, Component left, Component right, BooleanSupplier selected, Runnable onSelect,
                 Runnable onDoubleClick) {
+            this.id = id;
             this.button = new Button(0, 0, 0, 0, left.copy().append(" ").append(right), pressed -> onSelect.run(),
                     Supplier::get) {
                 @Override

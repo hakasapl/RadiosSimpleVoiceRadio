@@ -14,7 +14,8 @@ import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * The known RSVR players by UUID. Only used on the server thread.
+ * The known RSVR players by UUID. Only used on the server thread, except for
+ * {@link #getLiveStation}.
  */
 public final class PlayerList {
     private static final Map<UUID, RSVRPlayer> PLAYERS = new ConcurrentHashMap<>();

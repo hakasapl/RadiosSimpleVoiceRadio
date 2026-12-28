@@ -12,6 +12,11 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 
 public final class ChatUtil {
+    /**
+     * What the key of every text of this mod starts with
+     */
+    public static final String KEY_PREFIX = "radios_simple_voice_radio.";
+
     private ChatUtil() {
     }
 
@@ -19,7 +24,7 @@ public final class ChatUtil {
      * A translated text of this mod
      */
     public static MutableComponent tr(String key, Object... args) {
-        return Component.translatable("radios_simple_voice_radio." + key, args);
+        return Component.translatable(KEY_PREFIX + key, args);
     }
 
     /**
