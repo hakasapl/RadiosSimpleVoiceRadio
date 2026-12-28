@@ -19,7 +19,10 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import de.maxhenkel.voicechat.api.audiochannel.StaticAudioChannel;
 import de.maxhenkel.voicechat.api.packets.MicrophonePacket;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 
 /**
  * A radio station. Stations are only changed on the server thread, and every
@@ -33,6 +36,10 @@ public final class RadioStation {
             Codec.STRING.fieldOf("owner").forGetter(RadioStation::getOwner),
             Codec.STRING.fieldOf("owneruuid").forGetter(station -> station.ownerUUID.toString()))
             .apply(instance, RadioStation::decode));
+
+    // for both the caller and the host
+    private static final Holder<SoundEvent> CALL_ACCEPTED_NOTE = SoundEvents.NOTE_BLOCK_BELL;
+    private static final Holder<SoundEvent> CALL_ENDED_NOTE = SoundEvents.NOTE_BLOCK_BASS;
 
     // STATIC VARS (they do not change across sessions)
     private final String callsign;
@@ -137,6 +144,11 @@ public final class RadioStation {
             return;
         }
 
+        if (!callers.isEmpty()) {
+            host.playNote(CALL_ENDED_NOTE);
+            callers.forEach(caller -> caller.playNote(CALL_ENDED_NOTE));
+        }
+
         // callers are always listeners as well
         final var affected = new LinkedHashSet<>(listeners);
         affected.addAll(pendingCallers);
@@ -223,6 +235,8 @@ public final class RadioStation {
         callers.add(player);
         addListener(player);
         syncCall(player);
+        player.playNote(CALL_ACCEPTED_NOTE);
+        host.playNote(CALL_ACCEPTED_NOTE);
         return true;
     }
 
@@ -236,6 +250,8 @@ public final class RadioStation {
 
         removeSpeaker(player);
         syncCall(player);
+        player.playNote(CALL_ENDED_NOTE);
+        host.playNote(CALL_ENDED_NOTE);
         return true;
     }
 

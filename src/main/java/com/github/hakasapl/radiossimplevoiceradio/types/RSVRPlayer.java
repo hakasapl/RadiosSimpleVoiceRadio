@@ -8,8 +8,12 @@ import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin;
 
 import de.maxhenkel.voicechat.api.VoicechatConnection;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 
 /**
  * A player with a voice chat connection. Two instances are equal when they are
@@ -64,6 +68,18 @@ public final class RSVRPlayer {
         final var player = getPlayer();
         if (player != null) {
             player.sendSystemMessage(message);
+        }
+    }
+
+    /**
+     * Plays a note block sound that only this player hears. It has the volume of
+     * note blocks in the sound settings.
+     */
+    public void playNote(Holder<SoundEvent> note) {
+        final var player = getPlayer();
+        if (player != null) {
+            player.connection.send(new ClientboundSoundEntityPacket(note, SoundSource.RECORDS, player, 1.0F, 1.0F,
+                    player.getRandom().nextLong()));
         }
     }
 
