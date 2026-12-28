@@ -23,7 +23,9 @@ public record RadioActionPayload(Action action, String target) implements Custom
         CALL_DENY,
         CALL_END,
         STATION_DOWN,
-        STATION_UP
+        STATION_UP,
+        STATION_ADD,
+        STATION_DEL
     }
 
     public static final StreamCodec<RegistryFriendlyByteBuf, RadioActionPayload> STREAM_CODEC = StreamCodec.composite(

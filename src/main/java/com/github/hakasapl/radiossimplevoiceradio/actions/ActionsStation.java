@@ -3,6 +3,7 @@ package com.github.hakasapl.radiossimplevoiceradio.actions;
 import static com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil.tr;
 
 import java.util.ArrayList;
+import java.util.UUID;
 
 import com.github.hakasapl.radiossimplevoiceradio.cfg.RadiosSimpleVoiceRadioConfig;
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
@@ -52,10 +53,9 @@ public final class ActionsStation {
             return ActionResult.fail("station.add_invalid_callsign");
         }
 
-        final var limit = RadiosSimpleVoiceRadioConfig.get().getMaxStationsPerUser();
-        if (limit > RadiosSimpleVoiceRadioConfig.UNLIMITED_STATIONS
-                && countOwnedStations(player) >= limit) {
-            return ActionResult.fail("station.add_limit_reached", limit);
+        if (hasReachedLimit(player.getUUID())) {
+            return ActionResult.fail("station.add_limit_reached",
+                    RadiosSimpleVoiceRadioConfig.get().getMaxStationsPerUser());
         }
 
         return PersistentState.addStation(new RadioStation(callsign, player.getUsername(), player.getUUID()))
@@ -136,9 +136,12 @@ public final class ActionsStation {
         return ActionResult.ok("station.off_air", station.getCallsign());
     }
 
-    private static long countOwnedStations(RSVRPlayer player) {
-        return PersistentState.getStations().stream()
-                .filter(station -> station.isOwner(player.getUUID()))
-                .count();
+    /**
+     * Whether a player owns as many stations as the server allows
+     */
+    public static boolean hasReachedLimit(UUID player) {
+        final var limit = RadiosSimpleVoiceRadioConfig.get().getMaxStationsPerUser();
+        return limit > RadiosSimpleVoiceRadioConfig.UNLIMITED_STATIONS
+                && PersistentState.getStations().stream().filter(station -> station.isOwner(player)).count() >= limit;
     }
 }

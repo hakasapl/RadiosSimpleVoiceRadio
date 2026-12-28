@@ -9,9 +9,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
  * Server -> client: all stations. canOperate is whether the receiving player
- * owns the station.
+ * owns the station, canAdd whether they may add another one.
  */
-public record StationListPayload(List<StationInfo> stations) implements CustomPacketPayload {
+public record StationListPayload(List<StationInfo> stations, boolean canAdd) implements CustomPacketPayload {
 
     public record StationInfo(String callsign, boolean isUp, boolean canOperate) {
         private static final StreamCodec<RegistryFriendlyByteBuf, StationInfo> STREAM_CODEC = StreamCodec.composite(
@@ -23,6 +23,7 @@ public record StationListPayload(List<StationInfo> stations) implements CustomPa
 
     public static final StreamCodec<RegistryFriendlyByteBuf, StationListPayload> STREAM_CODEC = StreamCodec.composite(
             StationInfo.STREAM_CODEC.apply(ByteBufCodecs.list()), StationListPayload::stations,
+            ByteBufCodecs.BOOL, StationListPayload::canAdd,
             StationListPayload::new);
 
     @Override

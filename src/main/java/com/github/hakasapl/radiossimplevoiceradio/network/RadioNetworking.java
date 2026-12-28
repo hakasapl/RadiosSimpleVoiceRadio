@@ -5,13 +5,17 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 import org.jspecify.annotations.Nullable;
 
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
+import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsStation;
+import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsText;
 import com.github.hakasapl.radiossimplevoiceradio.network.OpenScreenPayload.RadioScreenType;
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
+import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 
@@ -23,16 +27,19 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.StringUtil;
 
 public final class RadioNetworking {
     // server -> client
     public static final CustomPacketPayload.Type<PlayerStatePayload> PLAYER_STATE = type("player_state");
     public static final CustomPacketPayload.Type<StationListPayload> STATION_LIST = type("station_list");
     public static final CustomPacketPayload.Type<HostCallLogPayload> HOST_CALL_LOG = type("host_call_log");
+    public static final CustomPacketPayload.Type<HostListenersPayload> HOST_LISTENERS = type("host_listeners");
     public static final CustomPacketPayload.Type<HostTextEntryPayload> HOST_TEXT_ENTRY = type("host_text_entry");
     // client -> server
     public static final CustomPacketPayload.Type<RadioActionPayload> ACTION = type("action");
     public static final CustomPacketPayload.Type<OpenScreenPayload> OPEN_SCREEN = type("open_screen");
+    public static final CustomPacketPayload.Type<SendTextPayload> SEND_TEXT = type("send_text");
 
     // the buttons of the radio GUI: 10 quick clicks, then 2 per second
     private static final RateLimiter ACTION_LIMIT = new RateLimiter(10, 500);
@@ -64,12 +71,15 @@ public final class RadioNetworking {
         PayloadTypeRegistry.clientboundPlay().register(PLAYER_STATE, PlayerStatePayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(STATION_LIST, StationListPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(HOST_CALL_LOG, HostCallLogPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(HOST_LISTENERS, HostListenersPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(HOST_TEXT_ENTRY, HostTextEntryPayload.STREAM_CODEC);
 
         PayloadTypeRegistry.serverboundPlay().register(ACTION, RadioActionPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(OPEN_SCREEN, OpenScreenPayload.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(SEND_TEXT, SendTextPayload.STREAM_CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(ACTION, RadioNetworking::onAction);
+        ServerPlayNetworking.registerGlobalReceiver(SEND_TEXT, RadioNetworking::onSendText);
         ServerPlayNetworking.registerGlobalReceiver(OPEN_SCREEN,
                 (payload, context) -> onOpenScreen(context.player(), payload.screen()));
     }
@@ -84,8 +94,17 @@ public final class RadioNetworking {
     }
 
     private static void onAction(RadioActionPayload payload, ServerPlayNetworking.Context context) {
-        final boolean allowed = ACTION_LIMIT.tryAcquire(context.player().getUUID());
-        RadioActionHandler.handle(payload, context.player(), allowed);
+        handle(context.player(), player -> RadioActionHandler.run(payload, player));
+    }
+
+    private static void onSendText(SendTextPayload payload, ServerPlayNetworking.Context context) {
+        // unlike in a command, nothing has checked these characters yet
+        final var message = StringUtil.filterText(payload.message());
+        handle(context.player(), player -> ActionsText.textIn(player, message, payload.callsign()));
+    }
+
+    private static void handle(ServerPlayer mcPlayer, Function<RSVRPlayer, ActionResult> action) {
+        RadioActionHandler.handle(mcPlayer, ACTION_LIMIT.tryAcquire(mcPlayer.getUUID()), action);
     }
 
     private static void onOpenScreen(ServerPlayer mcPlayer, RadioScreenType screen) {
@@ -125,6 +144,16 @@ public final class RadioNetworking {
         }
     }
 
+    /**
+     * Sends the listeners of a station to its host
+     */
+    public static void syncListeners(RadioStation station) {
+        final var host = station.getHost();
+        if (host != null) {
+            send(host.getPlayer(), new HostListenersPayload(usernamesOf(station.getListeners())));
+        }
+    }
+
     public static void sendTextEntry(RSVRPlayer host, String from, String message) {
         send(host.getPlayer(), new HostTextEntryPayload(from, message));
     }
@@ -147,7 +176,7 @@ public final class RadioNetworking {
         send(mcPlayer, new StationListPayload(PersistentState.getStations().stream()
                 .map(station -> new StationListPayload.StationInfo(station.getCallsign(), station.isUp(),
                         station.isOwner(mcPlayer.getUUID())))
-                .toList()));
+                .toList(), !ActionsStation.hasReachedLimit(mcPlayer.getUUID())));
     }
 
     /**

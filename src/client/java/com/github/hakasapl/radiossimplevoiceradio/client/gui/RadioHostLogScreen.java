@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.github.hakasapl.radiossimplevoiceradio.client.RadiosSimpleVoiceRadioClient;
 import com.github.hakasapl.radiossimplevoiceradio.client.state.RadioClientState;
-import com.github.hakasapl.radiossimplevoiceradio.network.HostCallLogPayload;
+import com.github.hakasapl.radiossimplevoiceradio.client.state.RadioClientState.CallLog;
 import com.github.hakasapl.radiossimplevoiceradio.network.HostTextEntryPayload;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioActionPayload.Action;
 import com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil;
@@ -17,26 +17,26 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
 /**
- * The call log (left) and text log (right) of the station the player hosts
+ * The call log (left) and text log (right) of the station the player hosts, with
+ * the buttons for the station itself above the call log
  */
 public final class RadioHostLogScreen extends RadioScreen {
     private static final int MARGIN = 8;
     private static final int BOTTOM_PAD = 8;
     private static final int GAP = 4;
-    private static final int STOP_BUTTON_PADDING = 6;
-    private static final int STOP_BUTTON_MIN_WIDTH = 48;
+    private static final int BUTTON_HEIGHT = 20;
+    private static final int CALL_PANEL_TOP = MARGIN + BUTTON_HEIGHT + GAP;
     // from the bottom of the screen to the top of the vanilla action bar message
     private static final int ACTION_BAR_TOP = 74;
-    // half of the vanilla hotbar, which is centered
-    private static final int HOTBAR_HALF_WIDTH = 91;
 
     private RadioList callList;
     private RadioList textList;
     private int panelWidth;
-    private int listHeight;
+    private int callListHeight;
+    private int textListHeight;
 
     // the state the lists were built from
-    private @Nullable HostCallLogPayload shownCallLog;
+    private @Nullable CallLog shownCallLog;
     private @Nullable List<HostTextEntryPayload> shownTextLog;
 
     public RadioHostLogScreen() {
@@ -54,10 +54,10 @@ public final class RadioHostLogScreen extends RadioScreen {
     public void extractBackground(GuiGraphicsExtractor gui) {
         this.minecraft.gui.hud.extractDeferredSubtitles();
 
-        final int panelHeight = HEADER_HEIGHT + this.listHeight + BOTTOM_PAD;
-        this.drawPanel(gui, MARGIN, MARGIN, this.panelWidth, panelHeight, this.listHeight, text("host_log.call_log"));
-        this.drawPanel(gui, this.textPanelX(), MARGIN, this.panelWidth, panelHeight, this.listHeight,
-                text("host_log.text_log"));
+        this.drawListPanel(gui, MARGIN, CALL_PANEL_TOP, this.panelWidth,
+                HEADER_HEIGHT + this.callListHeight + BOTTOM_PAD, this.callListHeight, text("host_log.call_log"));
+        this.drawListPanel(gui, this.textPanelX(), MARGIN, this.panelWidth,
+                HEADER_HEIGHT + this.textListHeight + BOTTOM_PAD, this.textListHeight, text("host_log.text_log"));
     }
 
     @Override
@@ -73,25 +73,25 @@ public final class RadioHostLogScreen extends RadioScreen {
         final int listWidth = this.panelWidth - 2 * LIST_INSET;
 
         // the action bar stays visible, it shows the replies to the buttons
-        this.listHeight = Math.max(RadioList.ROW_HEIGHT,
+        this.textListHeight = Math.max(RadioList.ROW_HEIGHT,
                 this.height - ACTION_BAR_TOP - GAP - BOTTOM_PAD - MARGIN - HEADER_HEIGHT);
+        // the buttons are above the call log, both panels end at the same height
+        this.callListHeight = Math.max(RadioList.ROW_HEIGHT, this.textListHeight - (CALL_PANEL_TOP - MARGIN));
 
-        this.callList = this.addRenderableWidget(new RadioList(this.minecraft, MARGIN + LIST_INSET,
-                MARGIN + HEADER_HEIGHT, listWidth, this.listHeight));
-        this.textList = this.addRenderableWidget(new RadioList(this.minecraft, this.textPanelX() + LIST_INSET,
-                MARGIN + HEADER_HEIGHT, listWidth, this.listHeight));
-
+        final var listeners = new RadioButton(text("host_log.show_listeners"), RadioButton.TINT_NONE,
+                button -> this.minecraft.setScreenAndShow(new RadioListenersScreen(this)));
         final var stop = actionButton(text("host_log.go_off_air"), RadioButton.TINT_RED, Action.STATION_DOWN,
                 RadioClientState.getPlayer().live());
-        // between the hotbar and the HUD indicator; a label that does not fit
-        // scrolls, like on any vanilla button
-        final int stopRight = this.width - RadioHudIndicator.MARGIN - RadioHudIndicator.BOX_SIZE - GAP;
-        final int freeWidth = stopRight - (this.width / 2 + HOTBAR_HALF_WIDTH + GAP);
-        final int stopWidth = Math.min(this.font.width(stop.getMessage()) + 2 * STOP_BUTTON_PADDING,
-                Math.max(STOP_BUTTON_MIN_WIDTH, freeWidth));
-        stop.setRectangle(stopWidth, RadioHudIndicator.BOX_SIZE, stopRight - stopWidth,
-                this.height - RadioHudIndicator.MARGIN - RadioHudIndicator.BOX_SIZE);
+        final int buttonWidth = (this.panelWidth - GAP) / 2;
+        listeners.setRectangle(buttonWidth, BUTTON_HEIGHT, MARGIN, MARGIN);
+        stop.setRectangle(buttonWidth, BUTTON_HEIGHT, MARGIN + this.panelWidth - buttonWidth, MARGIN);
+        this.addRenderableWidget(listeners);
         this.addRenderableWidget(stop);
+
+        this.callList = this.addRenderableWidget(new RadioList(this.minecraft, MARGIN + LIST_INSET,
+                CALL_PANEL_TOP + HEADER_HEIGHT, listWidth, this.callListHeight));
+        this.textList = this.addRenderableWidget(new RadioList(this.minecraft, this.textPanelX() + LIST_INSET,
+                MARGIN + HEADER_HEIGHT, listWidth, this.textListHeight));
 
         this.shownCallLog = null;
         this.shownTextLog = null;
@@ -123,7 +123,7 @@ public final class RadioHostLogScreen extends RadioScreen {
         return this.width - MARGIN - this.panelWidth;
     }
 
-    private static List<RadioList.Row> callRows(HostCallLogPayload callLog) {
+    private static List<RadioList.Row> callRows(CallLog callLog) {
         final var rows = new ArrayList<RadioList.Row>();
 
         rows.add(grayRow(text("host_log.pending")));
@@ -137,8 +137,9 @@ public final class RadioHostLogScreen extends RadioScreen {
         }
 
         rows.add(grayRow(text("host_log.live")));
-        for (final var name : callLog.live()) {
-            rows.add(new RadioList.TextRow(Component.literal(name),
+        for (final var caller : callLog.live()) {
+            final var name = caller.username();
+            rows.add(new RadioList.TimedRow(Component.literal(name), caller.since(),
                     actionButton(ChatUtil.tr("call.end"), RadioButton.TINT_RED, Action.CALL_END, name)));
         }
         if (callLog.live().isEmpty()) {

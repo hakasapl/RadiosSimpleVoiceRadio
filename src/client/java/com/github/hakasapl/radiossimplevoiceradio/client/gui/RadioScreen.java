@@ -37,8 +37,8 @@ public abstract class RadioScreen extends Screen {
         super(title);
     }
 
-    protected static MutableComponent text(String key) {
-        return ChatUtil.tr("screen." + key);
+    protected static MutableComponent text(String key, Object... args) {
+        return ChatUtil.tr("screen." + key, args);
     }
 
     @Override
@@ -53,10 +53,12 @@ public abstract class RadioScreen extends Screen {
     }
 
     // key mappings only register clicks while no screen is open, so the hotkey
-    // is checked here
+    // is checked here, unless it is a letter that is being typed
     @Override
     public boolean keyPressed(KeyEvent key) {
-        if (RadioKeybinds.OPEN_STATION_SCREEN.matches(key) || this.minecraft.options.keyToggleGui.matches(key)) {
+        final boolean isTyping = this.getFocused() != null && this.getFocused().capturesInput();
+        if (!isTyping && (RadioKeybinds.OPEN_STATION_SCREEN.matches(key)
+                || this.minecraft.options.keyToggleGui.matches(key))) {
             this.onClose();
             return true;
         }
@@ -66,9 +68,9 @@ public abstract class RadioScreen extends Screen {
     /**
      * Draws a panel with a title and an inset for a list
      */
-    protected void drawPanel(GuiGraphicsExtractor gui, int x, int y, int width, int height, int listHeight,
+    protected void drawListPanel(GuiGraphicsExtractor gui, int x, int y, int width, int height, int listHeight,
             Component title) {
-        gui.blitSprite(GuiPipeline.TEXTURED, PANEL_SPRITE, x, y, width, height);
+        this.drawPanel(gui, x, y, width, height, title);
 
         // sunken like an inventory slot: dark top and left edge, light bottom and
         // right edge
@@ -79,7 +81,10 @@ public abstract class RadioScreen extends Screen {
         gui.fill(left - 1, top - 1, right + 1, bottom + 1, COLOR_LIST_HIGHLIGHT);
         gui.fill(left - 1, top - 1, right, bottom, COLOR_LIST_SHADOW);
         gui.fill(left, top, right, bottom, COLOR_LIST);
+    }
 
+    protected void drawPanel(GuiGraphicsExtractor gui, int x, int y, int width, int height, Component title) {
+        gui.blitSprite(GuiPipeline.TEXTURED, PANEL_SPRITE, x, y, width, height);
         gui.text(this.font, title, x + (width - this.font.width(title)) / 2,
                 y + (HEADER_HEIGHT - this.font.lineHeight) / 2 + 1, COLOR_TITLE, false);
     }

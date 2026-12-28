@@ -10,8 +10,8 @@ import net.minecraft.resources.Identifier;
 
 public final class RadioHudIndicator {
 
-    static final int BOX_SIZE = 32;
-    static final int MARGIN = 4;
+    private static final int BOX_SIZE = 32;
+    private static final int MARGIN = 4;
     private static final int ICON_SIZE = 16;
     private static final int ICON_TOP_PAD = 3;
     private static final int CALLSIGN_Y = 22;

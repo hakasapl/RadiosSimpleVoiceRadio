@@ -4,6 +4,8 @@ import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 import com.github.hakasapl.radiossimplevoiceradio.client.cfg.RadioKeybinds;
 import com.github.hakasapl.radiossimplevoiceradio.client.gui.RadioHostLogScreen;
 import com.github.hakasapl.radiossimplevoiceradio.client.gui.RadioHudIndicator;
+import com.github.hakasapl.radiossimplevoiceradio.client.gui.RadioInputScreen;
+import com.github.hakasapl.radiossimplevoiceradio.client.gui.RadioListenersScreen;
 import com.github.hakasapl.radiossimplevoiceradio.client.gui.RadioStationScreen;
 import com.github.hakasapl.radiossimplevoiceradio.client.state.RadioClientState;
 import com.github.hakasapl.radiossimplevoiceradio.network.OpenScreenPayload;
@@ -35,6 +37,8 @@ public final class RadiosSimpleVoiceRadioClient implements ClientModInitializer 
                 (payload, context) -> RadioClientState.setStations(payload));
         ClientPlayNetworking.registerGlobalReceiver(RadioNetworking.HOST_CALL_LOG,
                 (payload, context) -> RadioClientState.setCallLog(payload));
+        ClientPlayNetworking.registerGlobalReceiver(RadioNetworking.HOST_LISTENERS,
+                (payload, context) -> RadioClientState.setListeners(payload.usernames()));
         ClientPlayNetworking.registerGlobalReceiver(RadioNetworking.HOST_TEXT_ENTRY,
                 (payload, context) -> RadioClientState.addTextEntry(payload));
 
@@ -106,7 +110,8 @@ public final class RadiosSimpleVoiceRadioClient implements ClientModInitializer 
         final var screen = client.gui.screen();
         if (player.isHost() && !hostLogDismissed && (screen == null || screen instanceof RadioStationScreen)) {
             client.setScreenAndShow(new RadioHostLogScreen());
-        } else if (!player.isHost() && screen instanceof RadioHostLogScreen) {
+        } else if (!player.isHost()
+                && (screen instanceof RadioHostLogScreen || screen instanceof RadioListenersScreen)) {
             client.setScreenAndShow(null);
         }
 
@@ -120,7 +125,8 @@ public final class RadiosSimpleVoiceRadioClient implements ClientModInitializer 
 
     private static RadioScreenType getShownScreen(Minecraft client) {
         return switch (client.gui.screen()) {
-            case RadioStationScreen _ -> RadioScreenType.STATION_LIST;
+            // a dialog goes back to the list, so that stays up to date
+            case RadioStationScreen _, RadioInputScreen _ -> RadioScreenType.STATION_LIST;
             case RadioHostLogScreen _ -> RadioScreenType.HOST_LOG;
             case null, default -> RadioScreenType.NONE;
         };

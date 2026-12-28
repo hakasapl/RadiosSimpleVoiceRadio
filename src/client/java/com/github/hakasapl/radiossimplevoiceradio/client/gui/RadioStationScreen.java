@@ -10,34 +10,27 @@ import com.github.hakasapl.radiossimplevoiceradio.client.state.RadioClientState;
 import com.github.hakasapl.radiossimplevoiceradio.network.PlayerStatePayload;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioActionPayload;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioActionPayload.Action;
+import com.github.hakasapl.radiossimplevoiceradio.network.SendTextPayload;
 import com.github.hakasapl.radiossimplevoiceradio.network.StationListPayload;
 import com.github.hakasapl.radiossimplevoiceradio.network.StationListPayload.StationInfo;
 import com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
 /**
- * The list of all stations, with buttons to tune into or call the picked one.
- * The server keeps the list up to date while this is open.
+ * The list of all stations, with buttons for the picked one, or one to create
+ * another if none is picked. The server keeps the list up to date while this is open.
  */
-public final class RadioStationScreen extends RadioScreen {
-    private static final int TOP_MARGIN = 32;
-    private static final int FOOTER_HEIGHT = 32;
-    private static final int BUTTON_HEIGHT = 20;
-    private static final int BUTTON_GAP = 4;
-    private static final int LIST_WIDTH = PANEL_WIDTH - 2 * LIST_INSET;
+public final class RadioStationScreen extends RadioListScreen {
+    private static final int CALLSIGN_LENGTH = 4;
     private static final int COLOR_WHITE = 0xFFFFFF;
 
-    private RadioList list;
-    private final List<Button> footerButtons = new ArrayList<>();
-    private int panelX;
-    private int listHeight;
-
     // the station picked in the list, or empty
-    private String selected = "";
+    private String selected;
+    private boolean scrollToSelected;
 
     // the state the widgets were built from
     private StationListPayload shownStations;
@@ -45,18 +38,16 @@ public final class RadioStationScreen extends RadioScreen {
 
     public RadioStationScreen() {
         super(text("station_list.title"));
+
+        // start with the station the player is most likely here for
+        final var player = RadioClientState.getPlayer();
+        this.selected = player.tuned().isEmpty() ? player.pending() : player.tuned();
     }
 
     @Override
     protected void init() {
-        this.panelX = (this.width - PANEL_WIDTH) / 2;
-
-        // about two thirds of the space between the margins, in whole rows
-        final int available = (this.height - 2 * TOP_MARGIN) * 2 / 3 - HEADER_HEIGHT - FOOTER_HEIGHT;
-        this.listHeight = Math.max(1, available / RadioList.ROW_HEIGHT) * RadioList.ROW_HEIGHT;
-
-        this.list = this.addRenderableWidget(new RadioList(this.minecraft, this.panelX + LIST_INSET,
-                TOP_MARGIN + HEADER_HEIGHT, LIST_WIDTH, this.listHeight));
+        super.init();
+        this.scrollToSelected = true;
         this.refresh();
     }
 
@@ -67,11 +58,23 @@ public final class RadioStationScreen extends RadioScreen {
         }
     }
 
+    // a click on an empty part of the panel goes back to no station
     @Override
-    public void extractBackground(GuiGraphicsExtractor gui) {
-        super.extractBackground(gui);
-        this.drawPanel(gui, this.panelX, TOP_MARGIN, PANEL_WIDTH, HEADER_HEIGHT + this.listHeight + FOOTER_HEIGHT,
-                this.listHeight, this.title);
+    public boolean mouseClicked(MouseButtonEvent event, boolean isDoubleClick) {
+        if (super.mouseClicked(event, isDoubleClick)) {
+            return true;
+        }
+
+        final int x = (int) event.x();
+        final int y = (int) event.y();
+        // disabled buttons do not take the click, but are not empty either
+        if (!event.isLeftMouse() || !this.panel().containsPoint(x, y)
+                || this.footerButtons.stream().anyMatch(button -> button.getRectangle().containsPoint(x, y))) {
+            return false;
+        }
+
+        this.select("");
+        return true;
     }
 
     private void refresh() {
@@ -91,13 +94,20 @@ public final class RadioStationScreen extends RadioScreen {
                             .withColor(callsign.equals(this.shownPlayer.tuned()) ? COLOR_GREEN : color),
                     text(station.isUp() ? "station_list.on_air" : "station_list.off_air").withColor(color),
                     () -> callsign.equals(this.selected),
-                    () -> this.select(callsign),
+                    // picking it again goes back to no station
+                    () -> this.select(callsign.equals(this.selected) ? "" : callsign),
                     () -> this.tuneIn(station)));
         }
         if (rows.isEmpty()) {
             rows.add(new RadioList.TextRow(this.emptyMessage().withColor(COLOR_GRAY)));
         }
         this.list.replaceEntries(rows);
+
+        // only once, and not before the stations are there
+        if (this.scrollToSelected && this.shownStations != RadioClientState.UNKNOWN_STATIONS) {
+            this.scrollToSelected = false;
+            this.list.scrollToRow(this.selected);
+        }
     }
 
     private MutableComponent emptyMessage() {
@@ -115,51 +125,82 @@ public final class RadioStationScreen extends RadioScreen {
     }
 
     private void tuneIn(StationInfo station) {
+        // the first click of the double click may have unpicked it
+        this.select(station.callsign());
         if (station.isUp()) {
             RadiosSimpleVoiceRadioClient.send(new RadioActionPayload(Action.TUNE_IN, station.callsign()));
         }
     }
 
     private void refreshFooter() {
-        this.footerButtons.forEach(this::removeWidget);
-        this.footerButtons.clear();
-
-        final var player = this.shownPlayer;
-        final boolean isTuned = !player.tuned().isEmpty();
-        final boolean isOnCall = !player.live().isEmpty();
-        // a station other than the current one is picked; a call has to end
-        // before the player can switch
-        final var other = isOnCall || this.selected.equals(player.tuned()) ? null : this.findSelected();
-
-        if (other != null) {
-            this.addFooterButton(0, text("station_list.tune_in"), RadioButton.TINT_NONE, Action.TUNE_IN, this.selected)
-                    .active = other.isUp();
-        } else if (isTuned) {
-            this.addFooterButton(0, text("station_list.tune_out"), RadioButton.TINT_RED, Action.TUNE_OUT, "");
+        final var station = this.findSelected();
+        if (station != null) {
+            this.addStationButtons(station);
+            return;
         }
 
-        if (!player.pending().isEmpty()) {
-            this.addFooterButton(1, text("station_list.cancel_pending_call"), RadioButton.TINT_YELLOW,
-                    Action.CALL_OUT, "");
-        } else if (isOnCall) {
-            this.addFooterButton(1, ChatUtil.tr("call.end"), RadioButton.TINT_RED, Action.CALL_OUT, "");
-        } else if (other != null) {
-            // once it is up, the host log replaces this screen
-            this.addFooterButton(1, text("station_list.go_on_air"), RadioButton.TINT_NONE, Action.STATION_UP,
-                    this.selected).active = !other.isUp() && other.canOperate();
-        } else if (isTuned) {
-            this.addFooterButton(1, text("station_list.call_in"), RadioButton.TINT_NONE, Action.CALL_IN, "");
-        }
+        final Button create = new RadioButton(text("station_list.create"), RadioButton.TINT_NONE,
+                button -> this.openCreateDialog());
+        create.active = this.shownStations.canAdd();
+        this.setFooterButtons(List.of(create));
     }
 
-    private Button addFooterButton(int column, Component label, int tint, Action action, String target) {
-        final int width = (LIST_WIDTH - BUTTON_GAP) / 2;
-        final var button = actionButton(label, tint, action, target);
-        button.setRectangle(width, BUTTON_HEIGHT,
-                this.panelX + LIST_INSET + column * (width + BUTTON_GAP),
-                TOP_MARGIN + HEADER_HEIGHT + this.listHeight + (FOOTER_HEIGHT - BUTTON_HEIGHT) / 2);
-        this.footerButtons.add(button);
-        return this.addRenderableWidget(button);
+    private void addStationButtons(StationInfo station) {
+        final var player = this.shownPlayer;
+        final var callsign = station.callsign();
+        final boolean isUp = station.isUp();
+        final boolean isOnCall = !player.live().isEmpty();
+        final boolean isOwnOffAir = station.canOperate() && !isUp;
+
+        final Button tune;
+        if (callsign.equals(player.tuned())) {
+            tune = actionButton(text("station_list.tune_out"), RadioButton.TINT_RED, Action.TUNE_OUT, "");
+        } else {
+            tune = actionButton(text("station_list.tune_in"), RadioButton.TINT_NONE, Action.TUNE_IN, callsign);
+            // a call has to end before the player can switch
+            tune.active = isUp && !isOnCall;
+        }
+
+        // a player has one call at a time, so it can be ended from every station
+        final Button call;
+        if (!player.pending().isEmpty()) {
+            call = actionButton(text("station_list.cancel_call"), RadioButton.TINT_YELLOW, Action.CALL_OUT, "");
+        } else if (isOnCall) {
+            call = actionButton(ChatUtil.tr("call.end"), RadioButton.TINT_RED, Action.CALL_OUT, "");
+        } else if (isOwnOffAir) {
+            // once it is up, the host log replaces this screen
+            call = actionButton(text("station_list.go_on_air"), RadioButton.TINT_NONE, Action.STATION_UP, callsign);
+        } else {
+            call = actionButton(text("station_list.call_in"), RadioButton.TINT_NONE, Action.CALL_IN, callsign);
+            call.active = isUp;
+        }
+
+        final Button textIn = new RadioButton(text("station_list.text_in"), RadioButton.TINT_NONE,
+                button -> this.openTextDialog(callsign));
+        textIn.active = isUp;
+
+        final var buttons = new ArrayList<>(List.of(tune, call, textIn));
+        if (station.canOperate()) {
+            final var delete = actionButton(text("station_list.delete"), RadioButton.TINT_RED, Action.STATION_DEL,
+                    callsign);
+            delete.active = !isUp;
+            buttons.add(delete);
+        }
+        this.setFooterButtons(buttons);
+    }
+
+    private void openCreateDialog() {
+        this.minecraft.setScreenAndShow(new RadioInputScreen(this, text("station_list.create"),
+                text("create_station.hint"), text("create_station.submit"), CALLSIGN_LENGTH,
+                callsign -> callsign.matches("[A-Za-z]{4}"),
+                callsign -> RadiosSimpleVoiceRadioClient.send(new RadioActionPayload(Action.STATION_ADD, callsign))));
+    }
+
+    private void openTextDialog(String callsign) {
+        this.minecraft.setScreenAndShow(new RadioInputScreen(this, text("text_in.title", callsign),
+                text("text_in.hint"), text("text_in.submit"), SendTextPayload.MAX_MESSAGE_LENGTH,
+                message -> !message.isBlank(),
+                message -> RadiosSimpleVoiceRadioClient.send(new SendTextPayload(callsign, message))));
     }
 
     private @Nullable StationInfo findSelected() {

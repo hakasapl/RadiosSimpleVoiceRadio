@@ -1,7 +1,9 @@
 package com.github.hakasapl.radiossimplevoiceradio.client.gui;
 
+import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
@@ -20,6 +22,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Util;
 
 /**
  * The scrolling list inside a radio panel
@@ -31,7 +34,9 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
     private static final int BUTTON_GAP = 4;
     private static final int BUTTON_PADDING = 5;
     // of vanilla list entries, on every side
+    private static final int TIME_GAP = 6;
     private static final int COLOR_TEXT = 0xFFFFFFFF;
+    private static final int COLOR_TIME = 0xFFA0A0A0;
     private static final int COLOR_SELECTION = 0xFF808080;
     private static final int COLOR_SELECTION_FILL = 0xFF000000;
 
@@ -87,6 +92,17 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
         this.setScrollAmount(scroll);
     }
 
+    /**
+     * Brings the row with this id into view
+     */
+    void scrollToRow(String id) {
+        for (final var row : this.children()) {
+            if (row instanceof SelectRow selectRow && selectRow.id.equals(id)) {
+                this.centerScrollOn(row);
+            }
+        }
+    }
+
     boolean isScrolledToBottom() {
         return this.scrollAmount() >= this.maxScrollAmount();
     }
@@ -140,16 +156,27 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
 
         @Override
         protected int layOut(int width) {
-            int textWidth = width - 2 * CONTENT_PADDING;
-            for (final var button : this.buttons) {
-                textWidth -= button.getWidth() + BUTTON_GAP;
-            }
-
+            final int textWidth = this.textWidth(width);
             // clipText adds dots even to a text that fits
             this.lines = this.buttons.isEmpty() || FONT.width(this.text) <= textWidth
                     ? FONT.split(this.text, textWidth)
                     : List.of(ComponentRenderUtils.clipText(this.text, FONT, textWidth));
             return ROW_HEIGHT + (this.lines.size() - 1) * FONT.lineHeight;
+        }
+
+        /**
+         * @return the width that the buttons leave for the text
+         */
+        protected final int textWidth(int width) {
+            int textWidth = width - 2 * CONTENT_PADDING;
+            for (final var button : this.buttons) {
+                textWidth -= button.getWidth() + BUTTON_GAP;
+            }
+            return textWidth;
+        }
+
+        protected final int firstLineY() {
+            return this.getY() + (ROW_HEIGHT - FONT.lineHeight) / 2 + 1;
         }
 
         @Override
@@ -162,7 +189,7 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
                 right -= BUTTON_GAP;
             }
 
-            int lineY = this.getY() + (ROW_HEIGHT - FONT.lineHeight) / 2 + 1;
+            int lineY = this.firstLineY();
             for (final var line : this.lines) {
                 gui.text(FONT, line, this.getContentX(), lineY, COLOR_TEXT);
                 lineY += FONT.lineHeight;
@@ -177,6 +204,42 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
         @Override
         public List<? extends NarratableEntry> narratables() {
             return this.buttons.isEmpty() ? List.of(this.narration) : this.buttons;
+        }
+    }
+
+    /**
+     * A text with the time since then next to it, or below it if there is no
+     * room
+     */
+    static class TimedRow extends TextRow {
+        private final long since;
+        private final int textEnd;
+        private boolean isTimeBelow;
+
+        TimedRow(Component text, long since, Button... buttons) {
+            super(text, buttons);
+            this.since = since;
+            this.textEnd = FONT.width(text) + TIME_GAP;
+        }
+
+        @Override
+        protected int layOut(int width) {
+            this.isTimeBelow = this.textEnd + FONT.width(this.time()) > this.textWidth(width);
+            return super.layOut(width) + (this.isTimeBelow ? FONT.lineHeight : 0);
+        }
+
+        @Override
+        public void extractContent(GuiGraphicsExtractor gui, boolean hovered) {
+            super.extractContent(gui, hovered);
+            gui.text(FONT, this.time(),
+                    this.getContentX() + (this.isTimeBelow ? 0 : this.textEnd),
+                    this.firstLineY() + (this.isTimeBelow ? FONT.lineHeight : 0), COLOR_TIME);
+        }
+
+        private String time() {
+            final var time = Duration.ofMillis(Util.getMillis() - this.since);
+            return String.format(Locale.ROOT, "%02d:%02d:%02d", time.toHours(), time.toMinutesPart(),
+                    time.toSecondsPart());
         }
     }
 
@@ -197,9 +260,10 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
                     Supplier::get) {
                 @Override
                 public void onClick(MouseButtonEvent event, boolean isDoubleClick) {
-                    super.onClick(event, isDoubleClick);
                     if (isDoubleClick) {
                         onDoubleClick.run();
+                    } else {
+                        super.onClick(event, isDoubleClick);
                     }
                 }
 
@@ -210,7 +274,9 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
 
                 @Override
                 protected void extractContents(GuiGraphicsExtractor gui) {
-                    if (selected.getAsBoolean() || this.isFocused()) {
+                    // a click also leaves the focus here, but only the keyboard needs to see it
+                    if (selected.getAsBoolean() || this.isFocused()
+                            && Minecraft.getInstance().getLastInputType().isKeyboard()) {
                         // the same highlight vanilla lists use
                         gui.fill(this.getX(), this.getY(), this.getRight(), this.getBottom(),
                                 this.isFocused() ? COLOR_TEXT : COLOR_SELECTION);

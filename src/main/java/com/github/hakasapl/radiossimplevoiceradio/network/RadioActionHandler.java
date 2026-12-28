@@ -1,5 +1,7 @@
 package com.github.hakasapl.radiossimplevoiceradio.network;
 
+import java.util.function.Function;
+
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsCall;
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsStation;
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsTune;
@@ -21,7 +23,7 @@ public final class RadioActionHandler {
     /**
      * @param allowed false if the player is sending too many actions
      */
-    static void handle(RadioActionPayload payload, ServerPlayer mcPlayer, boolean allowed) {
+    static void handle(ServerPlayer mcPlayer, boolean allowed, Function<RSVRPlayer, ActionResult> action) {
         if (!mcPlayer.isAlive()) {
             return;
         }
@@ -33,25 +35,27 @@ public final class RadioActionHandler {
         } else if (player == null) {
             result = ActionResult.fail("error.no_voicechat");
         } else {
-            result = run(payload, player);
+            result = action.apply(player);
         }
 
         final var color = result.success() ? ChatFormatting.GREEN : ChatFormatting.RED;
         mcPlayer.sendSystemMessage(result.message().copy().withStyle(color), true);
     }
 
-    private static ActionResult run(RadioActionPayload payload, RSVRPlayer player) {
+    static ActionResult run(RadioActionPayload payload, RSVRPlayer player) {
         final var target = payload.target();
         return switch (payload.action()) {
             case TUNE_IN -> ActionsTune.tuneIn(player, target);
             case TUNE_OUT -> ActionsTune.tuneOut(player);
-            case CALL_IN -> ActionsCall.callIn(player);
+            case CALL_IN -> ActionsCall.callIn(player, target);
             case CALL_OUT -> ActionsCall.callOut(player);
             case CALL_ACCEPT -> ActionsCall.callAccept(player, PlayerList.getByUsername(target));
             case CALL_DENY -> ActionsCall.callDeny(player, PlayerList.getByUsername(target));
             case CALL_END -> ActionsCall.callOut(player, PlayerList.getByUsername(target));
             case STATION_DOWN -> ActionsStation.stationDown(player, target);
             case STATION_UP -> ActionsStation.stationUp(player, target);
+            case STATION_ADD -> ActionsStation.stationAdd(player, target);
+            case STATION_DEL -> ActionsStation.stationDel(player, target);
         };
     }
 }

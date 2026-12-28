@@ -99,6 +99,10 @@ public final class RadioStation {
         return host != null;
     }
 
+    public Collection<RSVRPlayer> getListeners() {
+        return Collections.unmodifiableSet(listeners);
+    }
+
     public Collection<RSVRPlayer> getCallers() {
         return Collections.unmodifiableSet(callers);
     }
@@ -170,6 +174,7 @@ public final class RadioStation {
             }
         });
         RadioNetworking.syncPlayerState(player);
+        RadioNetworking.syncListeners(this);
         return true;
     }
 
@@ -181,6 +186,7 @@ public final class RadioStation {
         player.setTunedStation(null);
         speakerChannels.values().forEach(channel -> channel.removeTarget(player.getVoicechatConnection()));
         RadioNetworking.syncPlayerState(player);
+        RadioNetworking.syncListeners(this);
         return true;
     }
 
