@@ -1,0 +1,40 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+
+      - name: Build
+        run: bash gradlew build
+
+      # not zipped, which only works with one file per artifact
+      - name: Upload the jar
+        uses: actions/upload-artifact@v7
+        with:
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload the sources jar
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/libs/*-sources.jar
+          archive: false
+          if-no-files-found: error

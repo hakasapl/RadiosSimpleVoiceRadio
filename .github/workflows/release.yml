@@ -1,0 +1,56 @@
+name: Draft Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, such as 1.2.3
+        required: true
+        type: string
+      prerelease:
+        description: Mark as a prerelease
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the version
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$ ]]; then
+            echo "::error::'$VERSION' is not a version like 1.2.3 or 1.2.3-beta.1"
+            exit 1
+          fi
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "::error::There already is a release or draft for v$VERSION"
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+
+      # replaces the version in gradle.properties
+      - name: Build
+        run: bash gradlew build "-Pmod_version=$VERSION"
+
+      # publishing the draft creates the tag on the commit that was built
+      - name: Draft the release
+        run: >
+          gh release create "v$VERSION" build/libs/*.jar
+          --draft
+          --prerelease=${{ inputs.prerelease }}
+          --target "$GITHUB_SHA"
+          --title "v$VERSION"
+          --generate-notes
