@@ -10,8 +10,8 @@ import net.minecraft.resources.Identifier;
 
 public class RadioHudIndicator {
 
-    private static final int BOX_SIZE = 32;
-    private static final int MARGIN = 4;
+    static final int BOX_SIZE = 32;
+    static final int MARGIN = 4;
     private static final int ICON_SIZE = 16;
     private static final int ICON_TOP_PAD = 3;
     private static final int CALLSIGN_Y = 22;
@@ -26,8 +26,9 @@ public class RadioHudIndicator {
 
     public static void render(GuiGraphicsExtractor context) {
         final var config = RadiosSimpleVoiceRadioClientConfig.get();
-        final boolean showHostIcon = RadioClientState.isHosting() && config.isShowIconWhenHosting();
-        final boolean showTunedIcon = RadioClientState.isTunedIn() && config.isShowIconWhenTunedIn();
+        final var player = RadioClientState.getPlayer();
+        final boolean showHostIcon = !player.live().isEmpty() && config.isShowIconWhenHosting();
+        final boolean showTunedIcon = !player.tuned().isEmpty() && config.isShowIconWhenTunedIn();
         if (!showHostIcon && !showTunedIcon) {
             // nothing to draw
             return;
@@ -48,8 +49,8 @@ public class RadioHudIndicator {
         context.blit(texture, iconX, iconY, iconX + ICON_SIZE, iconY + ICON_SIZE, 0, 1, 0, 1);
 
         // callsign, centered under the icon
-        final var callsign = showHostIcon ? RadioClientState.getHostCallsign()
-                : RadioClientState.getTunedCallsign();
+        final var callsign = showHostIcon ? player.live()
+                : player.tuned();
         context.centeredText(mc.font, callsign, x + BOX_SIZE / 2, y + CALLSIGN_Y, COLOR_CALLSIGN);
     }
 }

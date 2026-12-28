@@ -62,10 +62,6 @@ public class RadiosSimpleVoiceRadioConfig {
         }
     }
 
-    public boolean isStationsPerUserUnlimited() {
-        return maxStationsPerUser <= UNLIMITED_STATIONS;
-    }
-
     public boolean isQuickCommandsEnabled() {
         return quickCommands;
     }

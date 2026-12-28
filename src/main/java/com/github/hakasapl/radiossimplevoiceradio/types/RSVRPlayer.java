@@ -2,68 +2,31 @@ package com.github.hakasapl.radiossimplevoiceradio.types;
 
 import java.util.UUID;
 
+import javax.annotation.Nullable;
+
+import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
+import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin;
+
 import de.maxhenkel.voicechat.api.VoicechatConnection;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
-public class RSVRPlayer {
-    private VoicechatConnection vc = null;
-    private ServerPlayer player = null;
-    private UUID uuid = null;
-    private String username = null;
+/**
+ * A player with a voice chat connection. Two instances are equal when they are
+ * the same player (UUID).
+ */
+public final class RSVRPlayer {
+    private final UUID uuid;
+    private final String username;
+    private final VoicechatConnection voicechatConnection;
 
-    public RSVRPlayer(VoicechatConnection vc) {
-        this.vc = vc;
+    // whether the player's client currently shows the host log panel
+    private boolean hostPanelVisible = false;
 
-        // find player
-        final var vcPlayer = (this.vc == null) ? null : this.vc.getPlayer();
-        if (vcPlayer != null && vcPlayer.getPlayer() instanceof ServerPlayer serverPlayer) {
-            this.player = serverPlayer;
-        }
-
-        if (this.player != null) {
-            this.uuid = this.player.getUUID();
-            this.username = this.player.getName().getString();
-        }
-    }
-
-    public boolean equals(Object o) {
-        // if itself, is equal
-        if (o == this) {
-            return true;
-        }
-
-        // if not a radio station object, not equal
-        if (!(o instanceof RSVRPlayer)) {
-            return false;
-        }
-
-        // players are considered equal on UUID only, other vars are irrelevant;
-        // a null UUID means "not a valid player", which is never equal to anything
-        RSVRPlayer other = (RSVRPlayer) o;
-        final var otherUuid = other.getUUID();
-        if (otherUuid != null && otherUuid.equals(this.uuid)) {
-            return true;
-        }
-
-        // otherwise not equal
-        return false;
-    }
-
-    public boolean isValid() {
-        return vc != null && player != null && uuid != null && username != null;
-    }
-
-    @Override
-    public int hashCode() {
-        return (uuid == null) ? 0 : uuid.hashCode();
-    }
-
-    public VoicechatConnection getVoicechatConnection() {
-        return vc;
-    }
-
-    public ServerPlayer getPlayer() {
-        return player;
+    public RSVRPlayer(ServerPlayer player, VoicechatConnection voicechatConnection) {
+        this.uuid = player.getUUID();
+        this.username = player.getName().getString();
+        this.voicechatConnection = voicechatConnection;
     }
 
     public UUID getUUID() {
@@ -72,5 +35,54 @@ public class RSVRPlayer {
 
     public String getUsername() {
         return username;
+    }
+
+    public VoicechatConnection getVoicechatConnection() {
+        return voicechatConnection;
+    }
+
+    /**
+     * The current player entity. It is looked up every time because the server
+     * replaces it on respawn.
+     *
+     * @return the player, or null if they are no longer on the server
+     */
+    @Nullable
+    public ServerPlayer getPlayer() {
+        final var server = RadiosSimpleVoiceRadio.SERVER;
+        return server == null ? null : server.getPlayerList().getPlayer(uuid);
+    }
+
+    public void sendMessage(Component message) {
+        final var player = getPlayer();
+        if (player != null) {
+            player.sendSystemMessage(message);
+        }
+    }
+
+    public boolean isInVoiceGroup() {
+        // a connection only knows the group from when it was created, so this
+        // needs a fresh one
+        final var serverApi = RadiosSimpleVoiceRadioVoicechatPlugin.voicechatServerApi;
+        final var connection = serverApi == null ? null : serverApi.getConnectionOf(uuid);
+        return connection != null && connection.isInGroup();
+    }
+
+    public boolean isHostPanelVisible() {
+        return hostPanelVisible;
+    }
+
+    public void setHostPanelVisible(boolean visible) {
+        this.hostPanelVisible = visible;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof RSVRPlayer other && uuid.equals(other.uuid);
+    }
+
+    @Override
+    public int hashCode() {
+        return uuid.hashCode();
     }
 }

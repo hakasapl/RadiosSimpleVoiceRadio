@@ -1,0 +1,93 @@
+package com.github.hakasapl.radiossimplevoiceradio.client.gui;
+
+import com.github.hakasapl.radiossimplevoiceradio.client.RadiosSimpleVoiceRadioClient;
+import com.github.hakasapl.radiossimplevoiceradio.client.cfg.RadioKeybinds;
+import com.github.hakasapl.radiossimplevoiceradio.network.RadioActionPayload;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+
+/**
+ * What the radio screens have in common: they are in-game panels drawn with the
+ * vanilla sprites, and the radio hotkey closes them again
+ */
+public abstract class RadioScreen extends Screen {
+    protected static final int PANEL_WIDTH = 236;
+    protected static final int HEADER_HEIGHT = 24;
+    protected static final int LIST_INSET = 8;
+    protected static final int LIST_WIDTH = PANEL_WIDTH - 2 * LIST_INSET;
+
+    protected static final int COLOR_YELLOW = 0xFFFF55;
+    protected static final int COLOR_GREEN = 0x55FF55;
+    protected static final int COLOR_GRAY = 0xA0A0A0;
+
+    private static final int COLOR_TITLE = 0xFF404040;
+    private static final int COLOR_LIST = 0xFF373737;
+    private static final int COLOR_LIST_SHADOW = 0xFF000000;
+    private static final int COLOR_LIST_HIGHLIGHT = 0xFFFFFFFF;
+    private static final Identifier PANEL_SPRITE = Identifier.withDefaultNamespace("recipe_book/overlay_recipe");
+
+    protected RadioScreen(Component title) {
+        super(title);
+    }
+
+    protected static Component text(String key) {
+        return Component.translatable("radios_simple_voice_radio.screen." + key);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    // a plain dim instead of the blurred menu background
+    @Override
+    public boolean isInGameUi() {
+        return true;
+    }
+
+    // key mappings only register clicks while no screen is open, so the hotkey
+    // is checked here
+    @Override
+    public boolean keyPressed(KeyEvent key) {
+        if (RadioKeybinds.OPEN_STATION_SCREEN.matches(key) || this.minecraft.options.keyToggleGui.matches(key)) {
+            this.onClose();
+            return true;
+        }
+        return super.keyPressed(key);
+    }
+
+    /**
+     * Draws a panel with a title and an inset for a list
+     */
+    protected void drawPanel(GuiGraphicsExtractor gui, int x, int y, int height, int listHeight, Component title) {
+        gui.blitSprite(GuiPipeline.TEXTURED, PANEL_SPRITE, x, y, PANEL_WIDTH, height);
+
+        // sunken like an inventory slot: dark top and left edge, light bottom and
+        // right edge
+        final int left = x + LIST_INSET;
+        final int top = y + HEADER_HEIGHT;
+        final int right = left + LIST_WIDTH;
+        final int bottom = top + listHeight;
+        gui.fill(left - 1, top - 1, right + 1, bottom + 1, COLOR_LIST_HIGHLIGHT);
+        gui.fill(left - 1, top - 1, right, bottom, COLOR_LIST_SHADOW);
+        gui.fill(left, top, right, bottom, COLOR_LIST);
+
+        gui.text(this.font, title, x + (PANEL_WIDTH - this.font.width(title)) / 2,
+                y + (HEADER_HEIGHT - this.font.lineHeight) / 2 + 1, COLOR_TITLE, false);
+    }
+
+    /**
+     * A button that sends an action to the server
+     */
+    protected static Button actionButton(Component label, int tint, RadioActionPayload.Action action,
+            String target) {
+        return new RadioButton(label, tint,
+                button -> RadiosSimpleVoiceRadioClient.send(new RadioActionPayload(action, target)));
+    }
+}

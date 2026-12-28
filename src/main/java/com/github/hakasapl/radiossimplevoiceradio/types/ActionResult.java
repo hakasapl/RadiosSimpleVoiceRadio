@@ -1,75 +1,34 @@
 package com.github.hakasapl.radiossimplevoiceradio.types;
 
+import com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil;
 import com.mojang.brigadier.Command;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 
-public class ActionResult {
-    private MutableComponent message;
-    private int result;
-
-    public ActionResult() {
-        message = Component.literal("");
-        result = 0;
+/**
+ * The outcome of an action, with the message to show to whoever requested it
+ */
+public record ActionResult(Component message, boolean success) {
+    public static ActionResult ok(Component message) {
+        return new ActionResult(message, true);
     }
 
-    public ActionResult(int result) {
-        message = Component.literal("");
-        this.result = result;
+    public static ActionResult ok(String key, Object... args) {
+        return ok(ChatUtil.tr(key, args));
     }
 
-    public ActionResult(String message, int result) {
-        this.message = Component.literal(message);
-        this.result = result;
+    public static ActionResult fail(String key, Object... args) {
+        return new ActionResult(ChatUtil.tr(key, args), false);
     }
 
-    public ActionResult(Component message, int result) {
-        this.message = message.copy();
-        this.result = result;
-    }
-
-    public Component getMessage() {
-        return message;
-    }
-
-    public void setMessage(Component newMessage) {
-        message = newMessage.copy();
-    }
-
-    public void setMessage(String newMessage) {
-        message = Component.literal(newMessage);
-    }
-
-    public void appendMessage(Component appendMsg) {
-        message.append(appendMsg);
-    }
-
-    public void appendMessage(String appendMsg) {
-        message.append(Component.literal(appendMsg));
-    }
-
-    public int getResult() {
-        return result;
-    }
-
-    public void setResult(int newResult) {
-        result = newResult;
-    }
-
-    public int printToConsole(CommandSourceStack source) {
-        if (getResult() == 0) {
-            // success
-            if (!getMessage().getString().isEmpty()) {
-                source.sendSuccess(() -> getMessage(), false);
-            }
+    public int sendTo(CommandSourceStack source) {
+        if (success) {
+            source.sendSuccess(() -> message, false);
             return Command.SINGLE_SUCCESS;
-        } else {
-            if (!getMessage().getString().isEmpty()) {
-                source.sendFailure(getMessage());
-            }
-            return -1;
         }
+
+        source.sendFailure(message);
+        return -1;
     }
 }

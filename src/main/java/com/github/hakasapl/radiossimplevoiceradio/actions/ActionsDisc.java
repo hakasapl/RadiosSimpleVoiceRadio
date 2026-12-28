@@ -1,90 +1,73 @@
 package com.github.hakasapl.radiossimplevoiceradio.actions;
 
+import java.util.function.Function;
+
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 import com.github.hakasapl.radiossimplevoiceradio.util.RadioDisc;
 
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
-public class ActionsDisc {
-    /**
-     * Burn a radio callsign on to the currently held disc
-     * 
-     * @param invokePlayer player who requested this action
-     * @param callsign     callsign of radio station to burn on disc
-     * @return ActionState about success
-     */
-    public static ActionResult burnDisc(RSVRPlayer invokePlayer, String callsign) {
-        final var player = invokePlayer.getPlayer();
-        final var stack = (player == null) ? null : player.getMainHandItem();
-        if (stack == null || stack.isEmpty() || !stack.has(DataComponents.JUKEBOX_PLAYABLE)) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.not_music_disc"), 1);
-        }
-
-        if (RadioDisc.isRadioDisc(stack)) {
-            // already a radio disk
-            return new ActionResult(
-                    Component.translatable("radios_simple_voice_radio.disc.burn_already_burned"), 1);
-        }
-
-        final var pState = PersistentState.getSingleton();
-        if (pState == null) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_persistent_state"), 1);
-        }
-
-        final var station = pState.getStation(callsign);
-        if (station == null) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.station_missing", callsign),
-                    1);
-        }
-
-        // Burn the disk! BURN IT WITH FIRE!!
-        RadioDisc.burn(stack, station);
-        return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.burn_success", callsign), 0);
+/**
+ * Actions on the disc in the player's main hand
+ */
+public final class ActionsDisc {
+    private ActionsDisc() {
     }
 
     /**
-     * Reset a burned-in music disc back to stock
-     * 
-     * @param invokePlayer player who requested this action
-     * @return ActionState about success
+     * Burn a station onto a music disc
      */
-    public static ActionResult resetDisc(RSVRPlayer invokePlayer) {
-        final var player = invokePlayer.getPlayer();
-        final var stack = (player == null) ? null : player.getMainHandItem();
-        if (stack == null || stack.isEmpty() || !stack.has(DataComponents.JUKEBOX_PLAYABLE)) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.not_music_disc"), 1);
-        }
+    public static ActionResult burnDisc(RSVRPlayer player, String callsign) {
+        return withHeldDisc(player, disc -> {
+            if (RadioDisc.isRadioDisc(disc)) {
+                return ActionResult.fail("disc.burn_already_burned");
+            }
 
-        if (!RadioDisc.isRadioDisc(stack)) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.not_radio_disc"), 1);
-        }
+            final var station = PersistentState.findStation(callsign);
+            if (station == null) {
+                return ActionResult.fail("error.station_missing", callsign);
+            }
 
-        RadioDisc.reset(stack);
-        return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.reset_success"), 0);
+            // Burn the disk! BURN IT WITH FIRE!!
+            RadioDisc.burn(disc, station);
+            return ActionResult.ok("disc.burn_success", callsign);
+        });
     }
 
     /**
-     * Reset a burned-in music disc back to stock
-     * 
-     * @param invokePlayer player who requested this action
-     * @param range        range of disc (locational audio channel)
-     * @return ActionState about success
+     * Turn a radio disc back into a regular music disc
      */
-    public static ActionResult rangeDisc(RSVRPlayer invokePlayer, int range) {
-        final var player = invokePlayer.getPlayer();
-        final var stack = (player == null) ? null : player.getMainHandItem();
-        if (stack == null || stack.isEmpty() || !stack.has(DataComponents.JUKEBOX_PLAYABLE)) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.not_music_disc"), 1);
-        }
+    public static ActionResult resetDisc(RSVRPlayer player) {
+        return withHeldDisc(player, disc -> {
+            if (!RadioDisc.isRadioDisc(disc)) {
+                return ActionResult.fail("disc.not_radio_disc");
+            }
 
-        if (!RadioDisc.isRadioDisc(stack)) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.not_radio_disc"), 1);
-        }
+            RadioDisc.reset(disc);
+            return ActionResult.ok("disc.reset_success");
+        });
+    }
 
-        final var newRange = RadioDisc.setRange(stack, range);
-        return new ActionResult(Component.translatable("radios_simple_voice_radio.disc.range_success", newRange), 0);
+    /**
+     * Set how far a radio disc can be heard, in blocks
+     */
+    public static ActionResult rangeDisc(RSVRPlayer player, int range) {
+        return withHeldDisc(player, disc -> {
+            if (!RadioDisc.isRadioDisc(disc)) {
+                return ActionResult.fail("disc.not_radio_disc");
+            }
+
+            return ActionResult.ok("disc.range_success", RadioDisc.setRange(disc, range));
+        });
+    }
+
+    private static ActionResult withHeldDisc(RSVRPlayer player, Function<ItemStack, ActionResult> action) {
+        final var mcPlayer = player.getPlayer();
+        final var stack = mcPlayer == null ? ItemStack.EMPTY : mcPlayer.getMainHandItem();
+        return stack.has(DataComponents.JUKEBOX_PLAYABLE) ? action.apply(stack)
+                : ActionResult.fail("disc.not_music_disc");
     }
 }

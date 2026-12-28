@@ -1,11 +1,10 @@
 package com.github.hakasapl.radiossimplevoiceradio.util;
 
-import java.util.HashSet;
 import java.util.List;
 
+import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
+import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 import com.mojang.brigadier.arguments.StringArgumentType;
-
-import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
@@ -13,53 +12,49 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 
-public class ChatUtil {
-    public static MutableComponent clickableLink(String text, String command) {
-        return clickableLink(Component.literal(text), command);
+public final class ChatUtil {
+    private ChatUtil() {
     }
 
-    public static MutableComponent clickableLink(Component text, String command) {
-        final String cmd = command.startsWith("/") ? command : "/" + command;
-        return text.copy()
-                .withStyle(style -> style
-                        .withColor(ChatFormatting.AQUA)
-                        .withUnderlined(true)
-                        .withClickEvent(new ClickEvent.RunCommand(cmd))
-                        .withHoverEvent(new HoverEvent.ShowText(Component.literal(cmd))));
+    /**
+     * A translated text of this mod
+     */
+    public static MutableComponent tr(String key, Object... args) {
+        return Component.translatable("radios_simple_voice_radio." + key, args);
     }
 
-    public static void sendMessage(RSVRPlayer player, MutableComponent message) {
-        if (player == null || message == null) {
-            return;
+    /**
+     * A clickable text that runs a command with one argument
+     */
+    public static MutableComponent commandLink(MutableComponent text, String command, String arg) {
+        final var fullCommand = command + " " + StringArgumentType.escapeIfRequired(arg);
+        return text.withStyle(style -> style
+                .withColor(ChatFormatting.AQUA)
+                .withUnderlined(true)
+                .withClickEvent(new ClickEvent.RunCommand(fullCommand))
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal(fullCommand))));
+    }
+
+    /**
+     * A header followed by one line per entry, or another text if there are none
+     */
+    public static ActionResult list(MutableComponent header, List<? extends Component> lines, String emptyKey) {
+        if (lines.isEmpty()) {
+            return ActionResult.ok(emptyKey);
         }
 
-        player.getPlayer().sendSystemMessage(message);
+        lines.forEach(line -> header.append("\n").append(line));
+        return ActionResult.ok(header);
     }
 
-    public static String escapeCommandArg(String value) {
-        return StringArgumentType.escapeIfRequired(value);
-    }
-
-    public static void sendMessageToList(List<RSVRPlayer> players, MutableComponent message) {
-        if (players == null || message == null) {
-            return;
+    /**
+     * Tells the host of a station about something their host log panel also
+     * shows, so it is only sent while the panel is hidden
+     */
+    public static void notifyHost(RadioStation station, Component message) {
+        final var host = station.getHost();
+        if (host != null && !host.isHostPanelVisible()) {
+            host.sendMessage(message);
         }
-
-        HashSet<RSVRPlayer> sentPlayers = new HashSet<>();
-        for (final var p : players) {
-            if (!sentPlayers.add(p)) {
-                continue;
-            }
-
-            sendMessage(p, message);
-        }
-    }
-
-    public static MutableComponent getErrorCmp(String msg) {
-        return Component.literal(msg).withStyle(ChatFormatting.RED);
-    }
-
-    public static MutableComponent getSuccessCmp(String msg) {
-        return Component.literal(msg).withStyle(ChatFormatting.GREEN);
     }
 }

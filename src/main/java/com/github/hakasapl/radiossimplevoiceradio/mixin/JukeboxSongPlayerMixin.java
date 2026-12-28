@@ -5,21 +5,23 @@ import javax.annotation.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.github.hakasapl.radiossimplevoiceradio.state.DiscChannelManager;
-import com.github.hakasapl.radiossimplevoiceradio.util.RadioDisc;
+import com.github.hakasapl.radiossimplevoiceradio.types.RadioJukebox;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.JukeboxSong;
 import net.minecraft.world.item.JukeboxSongPlayer;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.gameevent.GameEvent;
 
 @Mixin(JukeboxSongPlayer.class)
 public abstract class JukeboxSongPlayerMixin {
@@ -40,64 +42,54 @@ public abstract class JukeboxSongPlayerMixin {
     private BlockPos blockPos;
 
     @Shadow
-    private void spawnMusicParticles(LevelAccessor level) {
-    }
+    public abstract void stop(LevelAccessor level, @Nullable BlockState state);
 
+    // a radio disc counts as playing while its station is up, but the clients
+    // must not play the song that is on it
     @Inject(method = "play", at = @At("HEAD"), cancellable = true)
     private void rsvr$play(LevelAccessor level, Holder<JukeboxSong> songHolder, CallbackInfo ci) {
-        if (!RadioDisc.isRadioDiscAt(level, blockPos)) {
-            // if it's not a radio disk just do vanilla behavior
+        final var radio = rsvr$getRadio(level);
+        if (radio == null) {
             return;
         }
 
-        // mark song as started
+        final boolean onAir = radio.update();
+        if (!radio.hasRadioDisc()) {
+            return;
+        }
+
         ci.cancel();
+        if (!onAir) {
+            // does nothing if nothing was playing
+            this.stop(level, level.getBlockState(blockPos));
+            return;
+        }
+
+        if (this.song != null) {
+            // the disc replaced one that is still playing on the clients
+            level.levelEvent(LevelEvent.SOUND_STOP_JUKEBOX_SONG, blockPos, 0);
+        }
         this.song = songHolder;
         this.ticksSinceSongStarted = 0L;
         this.onSongChanged.notifyChange();
     }
 
-    @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
-    private void rsvr$tick(LevelAccessor level, BlockState state, CallbackInfo ci) {
-        if (!RadioDisc.isRadioDiscAt(level, blockPos)) {
-            // if it's not a radio disk just do vanilla behavior
-            return;
+    // a radio disc does not end with the song that is on it
+    @ModifyExpressionValue(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/JukeboxSong;hasFinished(J)Z"))
+    private boolean rsvr$keepRadioPlaying(boolean finished, @Local(argsOnly = true) LevelAccessor level) {
+        if (!finished) {
+            return false;
         }
 
-        // show music particles, but only when statino is up
-        ci.cancel();
-        if (level instanceof Level mcLevel
-                && DiscChannelManager.isOnAir(mcLevel.dimension(), blockPos)
-                && ticksSinceSongStarted % JukeboxSongPlayer.PLAY_EVENT_INTERVAL_TICKS == 0) {
-            level.gameEvent(GameEvent.JUKEBOX_PLAY, blockPos, GameEvent.Context.of(state));
-            spawnMusicParticles(level);
-        }
-
-        final int songLengthTicks = (this.song == null) ? 0 : this.song.value().lengthInTicks();
-        if (ticksSinceSongStarted >= songLengthTicks) {
-            ticksSinceSongStarted = 0L;
-        } else {
-            ticksSinceSongStarted++;
-        }
+        final var radio = rsvr$getRadio(level);
+        return radio == null || !radio.hasRadioDisc();
     }
 
-    @Inject(method = "stop", at = @At("HEAD"), cancellable = true)
-    private void rsvr$stop(LevelAccessor level, BlockState state, CallbackInfo ci) {
-        if (this.song == null) {
-            // nothing playing
-            return;
-        }
-
-        final boolean onAir = level instanceof Level mcLevel
-                && DiscChannelManager.isOnAir(mcLevel.dimension(), blockPos);
-        if (!RadioDisc.isRadioDiscAt(level, blockPos) && !onAir) {
-            // regular disk, vanilla behavior
-            return;
-        }
-
-        ci.cancel();
-        this.song = null;
-        this.ticksSinceSongStarted = 0L;
-        this.onSongChanged.notifyChange();
+    @Unique
+    @Nullable
+    private RadioJukebox rsvr$getRadio(LevelAccessor level) {
+        return level instanceof ServerLevel && level.getBlockEntity(blockPos) instanceof RadioJukebox.Holder holder
+                ? holder.rsvr$getRadio()
+                : null;
     }
 }

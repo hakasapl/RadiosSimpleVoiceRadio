@@ -3,40 +3,22 @@ package com.github.hakasapl.radiossimplevoiceradio.state;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import javax.annotation.Nullable;
 
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 public class PersistentState extends SavedData {
-    //
-    // SINGLETON
-    //
-    public static PersistentState getSingleton() {
-        var server = RadiosSimpleVoiceRadio.SERVER;
-        if (server == null) {
-            RadiosSimpleVoiceRadio.LOGGER.debug("RSVR state requested before the server reference was set");
-            return null;
-        }
-
-        return server.getDataStorage().computeIfAbsent(TYPE);
-    }
-
-    //
-    // INSTANCE VARS
-    //
-    private CopyOnWriteArrayList<RadioStation> stations = new CopyOnWriteArrayList<>();
-
-    //
-    // CODEC and TYPE
-    //
     private static final Codec<PersistentState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             // MAX 16 fields here
-            RadioStation.CODEC.listOf().fieldOf("stations").forGetter(PersistentState::getStations))
+            RadioStation.CODEC.listOf().fieldOf("stations").forGetter(state -> state.stations))
             .apply(instance, PersistentState::new));
 
     private static final SavedDataType<PersistentState> TYPE = new SavedDataType<>(
@@ -45,67 +27,71 @@ public class PersistentState extends SavedData {
             CODEC,
             null);
 
+    // set while a server is running
+    private static volatile PersistentState instance;
+
+    // in singleplayer the jukebox menu also reads this from the client thread
+    private final List<RadioStation> stations = new CopyOnWriteArrayList<>();
+
     public PersistentState() {
-        this.stations.clear();
     }
 
-    public PersistentState(List<RadioStation> stations) {
-        this.stations.clear();
+    private PersistentState(List<RadioStation> stations) {
         for (final var station : stations) {
             // ignore corrupt stations (no UUID)
-            if (station.getOwnerUUID() == null) {
-                continue;
-            }
-            this.stations.add(station);
-        }
-    }
-
-    public List<RadioStation> getStations() {
-        return stations;
-    }
-
-    public boolean addStation(RadioStation newStation) {
-        // check if station already exists
-        for (var s : getStations()) {
-            if (s.getCallsign().equalsIgnoreCase(newStation.getCallsign())) {
-                // already in the list, return false
-                return false;
+            if (station.getOwnerUUID() != null) {
+                this.stations.add(station);
             }
         }
-
-        if (stations.add(newStation)) {
-            setDirty();
-
-            // a new station exists, let every client update its station list
-            RadioNetworking.broadcastStationList();
-
-            return true;
-        }
-
-        return false;
-
     }
 
-    public boolean removeStation(RadioStation delStation) {
-        if (stations.remove(delStation)) {
-            setDirty();
-
-            // a station went away, let every client update its station list
-            RadioNetworking.broadcastStationList();
-
-            return true;
-        }
-
-        return false;
+    public static void load(MinecraftServer server) {
+        instance = server.getDataStorage().computeIfAbsent(TYPE);
     }
 
-    public RadioStation getStation(String callsign) {
-        for (var s : getStations()) {
-            if (s.getCallsign().equalsIgnoreCase(callsign)) {
-                return s;
+    public static void unload() {
+        instance = null;
+    }
+
+    @Nullable
+    public static PersistentState getSingleton() {
+        return instance;
+    }
+
+    /**
+     * All stations, or none while no server is running
+     */
+    public static List<RadioStation> getStations() {
+        final var state = instance;
+        return state == null ? List.of() : state.stations;
+    }
+
+    @Nullable
+    public static RadioStation findStation(String callsign) {
+        for (final var station : getStations()) {
+            if (station.getCallsign().equalsIgnoreCase(callsign)) {
+                return station;
             }
         }
 
         return null;
+    }
+
+    public boolean addStation(RadioStation station) {
+        if (findStation(station.getCallsign()) != null) {
+            return false;
+        }
+
+        stations.add(station);
+        setDirty();
+        RadioNetworking.broadcastStationList();
+        return true;
+    }
+
+    public void removeStation(RadioStation station) {
+        if (stations.remove(station)) {
+            setDirty();
+            RadioNetworking.broadcastStationList();
+        }
     }
 }

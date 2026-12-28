@@ -25,12 +25,9 @@ public enum CallSignSuggestion implements ServerOnlyCustomSuggestion {
     @Override
     public CompletableFuture<Suggestions> generate(MinecraftServer server,
             CommandContext<? extends SuggestionContext> context, SuggestionsBuilder builder) {
-        final var pState = PersistentState.getSingleton();
-        if (pState != null) {
-            for (final var station : pState.getStations()) {
-                if (!upOnly || station.isUp()) {
-                    builder.suggest(station.getCallsign());
-                }
+        for (final var station : PersistentState.getStations()) {
+            if (!upOnly || station.isUp()) {
+                builder.suggest(station.getCallsign());
             }
         }
 

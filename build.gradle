@@ -27,7 +27,6 @@ repositories {
         name = "Terraformers"
         url = "https://maven.terraformersmc.com/"
     }
-    mavenLocal()
 }
 
 loom {
@@ -88,7 +87,7 @@ java {
 }
 
 jar {
-    from("LICENSE") {
-        rename { "${it}_${base.archivesName}" }
+    from("license") {
+        rename { "LICENSE_${base.archivesName.get()}" }
     }
 }

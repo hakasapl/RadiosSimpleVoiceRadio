@@ -4,7 +4,6 @@
     "package": "com.github.hakasapl.radiossimplevoiceradio.mixin",
     "compatibilityLevel": "JAVA_25",
     "mixins": [
-        "BlockEntityMixin",
         "JukeboxBlockEntityMixin",
         "JukeboxSongPlayerMixin"
     ],

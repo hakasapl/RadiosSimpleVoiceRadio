@@ -1,9 +1,11 @@
 package com.github.hakasapl.radiossimplevoiceradio.actions;
 
-import java.util.ArrayList;
-import java.util.Arrays;
+import static com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil.tr;
 
-import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
+import java.util.ArrayList;
+
+import javax.annotation.Nullable;
+
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
@@ -11,407 +13,233 @@ import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 import com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil;
 import com.github.hakasapl.radiossimplevoiceradio.util.Permissions;
 import com.github.hakasapl.radiossimplevoiceradio.util.StationUtil;
+import com.mojang.brigadier.arguments.StringArgumentType;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
-public class ActionsCall {
-    /**
-     * Call into currently connected radio station
-     * 
-     * @param invokePlayer player who requested this action
-     * @return ActionState about success
-     */
-    public static ActionResult callIn(RSVRPlayer invokePlayer) {
-        final var listeningStation = StationUtil.getTunedInStation(invokePlayer);
-        if (listeningStation == null) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.not_tuned_in"), 1);
-        }
-
-        return callIn(invokePlayer, listeningStation);
+public final class ActionsCall {
+    private ActionsCall() {
     }
 
     /**
-     * Call into currently connected radio station
-     * 
-     * @param invokePlayer player who requested this action
-     * @param callsign     Station to call into
-     * @return ActionState about success
+     * Call into the station the player is tuned into
      */
-    public static ActionResult callIn(RSVRPlayer invokePlayer, String callsign) {
-        // get radiostation
-        final var pState = PersistentState.getSingleton();
-        if (pState == null) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_persistent_state"), 1);
+    public static ActionResult callIn(RSVRPlayer player) {
+        final var station = StationUtil.getTunedInStation(player);
+        return station == null ? ActionResult.fail("error.not_tuned_in") : callIn(player, station);
+    }
+
+    public static ActionResult callIn(RSVRPlayer player, String callsign) {
+        final var station = PersistentState.findStation(callsign);
+        return station == null ? ActionResult.fail("call.in_not_found") : callIn(player, station);
+    }
+
+    private static ActionResult callIn(RSVRPlayer player, RadioStation station) {
+        if (RadioStation.getLive(player) != null) {
+            return ActionResult.fail("call.in_elsewhere");
         }
 
-        final var station = pState.getStation(callsign);
+        if (player.isInVoiceGroup()) {
+            return ActionResult.fail("error.in_group");
+        }
 
-        // down the line we go
-        return callIn(invokePlayer, station);
+        final var pendingStation = StationUtil.getPendingStation(player);
+        if (pendingStation != null) {
+            return ActionResult.fail(
+                    pendingStation == station ? "call.in_pending_here" : "call.in_pending_elsewhere");
+        }
+
+        if (!station.addPendingCaller(player)) {
+            return ActionResult.fail("call.in_not_up");
+        }
+
+        ChatUtil.notifyHost(station, tr("call.incoming", player.getUsername())
+                .append(" ").append(answerLinks(player)));
+
+        return ActionResult.ok("call.in_success", station.getCallsign());
     }
 
     /**
-     * Call into currently connected radio station
-     * 
-     * @param invokePlayer player who requested this action
-     * @param station      Station to call into
-     * @return ActionState about success
+     * End the player's own call, or cancel it while it is still pending
      */
-    public static ActionResult callIn(RSVRPlayer invokePlayer, RadioStation station) {
-        // check if station exists
+    public static ActionResult callOut(RSVRPlayer player) {
+        final var message = hangUp(player);
+        return message == null ? ActionResult.fail("call.out_not_called") : ActionResult.ok(message);
+    }
+
+    /**
+     * End another player's live call (pending calls are handled by callDeny)
+     */
+    public static ActionResult callOut(RSVRPlayer player, @Nullable RSVRPlayer caller) {
+        if (caller == null) {
+            return ActionResult.fail("error.no_voicechat_player");
+        }
+
+        if (caller.equals(player)) {
+            return callOut(player);
+        }
+
+        final var station = RadioStation.getLive(caller);
         if (station == null) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.call.in_not_found"), 1);
+            if (StationUtil.getPendingStation(caller) != null) {
+                // the second name is part of a command, so it gets escaped
+                return ActionResult.fail("call.out_pending_other", caller.getUsername(),
+                        StringArgumentType.escapeIfRequired(caller.getUsername()));
+            }
+
+            return ActionResult.fail("call.out_not_called_other");
         }
 
-        if (StationUtil.isHostingStation(invokePlayer, true)) {
-            return new ActionResult(
-                    Component.translatable("radios_simple_voice_radio.call.in_elsewhere"), 1);
+        if (!Permissions.canOperateOnStation(station, player, true)) {
+            return ActionResult.fail("error.no_permission_on");
         }
 
-        if (StationUtil.isCallPendingAnywhere(invokePlayer, station)) {
-            return new ActionResult(
-                    Component.translatable("radios_simple_voice_radio.call.in_pending_elsewhere"), 1);
+        if (!station.removeCaller(caller)) {
+            return ActionResult.fail("call.out_not_called_other");
         }
 
-        if (station.isPendingCaller(invokePlayer)) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.call.in_pending_here"), 1);
+        final var message = callEndedMessage(caller, station);
+        caller.sendMessage(message);
+        if (!player.equals(station.getHost())) {
+            ChatUtil.notifyHost(station, message);
         }
 
-        // initiate pending call to station
-        if (!station.addPendingCaller(invokePlayer)) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.call.in_not_up"), 1);
-        }
-
-        // tell the caller a call is now pending so their UI can offer to cancel it
-        RadioNetworking.syncPendingCall(invokePlayer, station.getCallsign());
-
-        // refresh the host's call log so the pending caller shows up in it
-        RadioNetworking.syncCallLog(station.getHost());
-
-        // send message to host (the host log panel already shows it while the
-        // panel is up, so only chat it when the panel is hidden)
-        if (!RadioNetworking.hostSuppressesChat(station.getHost())) {
-            final var msgStringCmp = Component.translatable("radios_simple_voice_radio.call.incoming",
-                    invokePlayer.getUsername());
-            final var callAcceptCMD = "/radio call accept " + ChatUtil.escapeCommandArg(invokePlayer.getUsername());
-            final var acceptCmp = ChatUtil.clickableLink(
-                    Component.translatable("radios_simple_voice_radio.link.accept"), callAcceptCMD);
-            final var callDenyCMD = "/radio call deny " + ChatUtil.escapeCommandArg(invokePlayer.getUsername());
-            final var denyCmp = ChatUtil.clickableLink(
-                    Component.translatable("radios_simple_voice_radio.link.deny"), callDenyCMD);
-            final var msgCmp = msgStringCmp.append(" ").append(acceptCmp).append(" / ").append(denyCmp);
-            ChatUtil.sendMessage(station.getHost(), msgCmp);
-        }
-
-        return new ActionResult(Component.translatable("radios_simple_voice_radio.call.in_success",
-                station.getCallsign()), 0);
+        return ActionResult.ok(message);
     }
 
     /**
-     * Call out of the current station called into, or end a pending callIn
-     * 
-     * @param invokePlayer player who requested this action
-     * @return ActionState about success
+     * Accept a pending call into the station the player is hosting
      */
-    public static ActionResult callOut(RSVRPlayer invokePlayer) {
-        final var callerStation = StationUtil.getLiveStationByHosts(invokePlayer, true);
-        if (callerStation == null || !callerStation.delCaller(invokePlayer)) {
-            // not a live caller - they may have a pending call they want to cancel instead
-            final var pendingStation = StationUtil.getPendingStationByCaller(invokePlayer);
-            if (pendingStation != null && pendingStation.delPendingCaller(invokePlayer)) {
-                // the pending call is gone, tell the caller so their UI can update
-                RadioNetworking.syncPendingCall(invokePlayer, null);
-
-                // refresh the host's call log (the pending caller is gone)
-                RadioNetworking.syncCallLog(pendingStation.getHost());
-
-                final var pendingMsgCmp = Component
-                        .translatable("radios_simple_voice_radio.call.out_pending_success",
-                                pendingStation.getCallsign())
-                        .withStyle(ChatFormatting.DARK_GRAY);
-
-                // only notify the host directly if they are a different player
-                // and have the host log panel hidden, which does not show it
-                if (!pendingStation.getHost().equals(invokePlayer)
-                        && !RadioNetworking.hostSuppressesChat(pendingStation.getHost())) {
-                    ChatUtil.sendMessage(pendingStation.getHost(), pendingMsgCmp);
-                }
-
-                return new ActionResult(pendingMsgCmp, 0);
-            }
-
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.call.out_not_called"), 1);
+    public static ActionResult callAccept(RSVRPlayer host, @Nullable RSVRPlayer caller) {
+        final var station = RadioStation.getHosted(host);
+        final var error = checkPendingCaller(station, caller);
+        if (error != null) {
+            return error;
         }
 
-        // refresh the host's call log (the caller is gone)
-        RadioNetworking.syncCallLog(callerStation.getHost());
-
-        final var msgCmp = Component
-                .translatable("radios_simple_voice_radio.call.out_success", invokePlayer.getUsername(),
-                        callerStation.getCallsign())
-                .withStyle(ChatFormatting.DARK_GRAY);
-
-        // only notify the host directly if they are a different player and
-        // have the host log panel hidden, which does not show it
-        if (!callerStation.getHost().equals(invokePlayer)
-                && !RadioNetworking.hostSuppressesChat(callerStation.getHost())) {
-            ChatUtil.sendMessage(callerStation.getHost(), msgCmp);
+        if (RadioStation.getLive(caller) != null) {
+            return ActionResult.fail("call.accept_hosting", caller.getUsername());
         }
 
-        return new ActionResult(msgCmp, 0);
-    }
-
-    /**
-     * End a live caller's call into a station (pending callers are handled by
-     * callDeny)
-     * 
-     * @param invokePlayer  player who requested this action
-     * @param callEndPlayer player to end the call of
-     * @return ActionState about success
-     */
-    public static ActionResult callOut(RSVRPlayer invokePlayer, RSVRPlayer callEndPlayer) {
-        if (callEndPlayer == null) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_voicechat_player"), 1);
+        if (caller.isInVoiceGroup()) {
+            return ActionResult.fail("call.accept_in_group", caller.getUsername());
         }
 
-        if (callEndPlayer.equals(invokePlayer)) {
-            // calling out yourself
-            return callOut(invokePlayer);
+        if (!station.acceptPendingCaller(caller)) {
+            return ActionResult.fail("call.accept_error", caller.getUsername());
         }
 
-        final var callerStation = StationUtil.getLiveStationByHosts(callEndPlayer, true);
-        if (callerStation == null) {
-            if (StationUtil.getPendingStationByCaller(callEndPlayer) != null) {
-                // second %s is an embedded command arg, so it gets escaped;
-                // the first stays the raw name for readability
-                return new ActionResult(Component.translatable(
-                        "radios_simple_voice_radio.call.out_pending_other", callEndPlayer.getUsername(),
-                        ChatUtil.escapeCommandArg(callEndPlayer.getUsername())), 1);
-            }
-
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.call.out_not_called_other"), 1);
-        }
-
-        // check perms
-        if (!Permissions.canOperateOnStation(callerStation, invokePlayer, true)) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_permission_on"), 1);
-        }
-
-        if (!callerStation.delCaller(callEndPlayer)) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.call.out_not_called_other"), 1);
-        }
-
-        // refresh the host's call log (the caller is gone)
-        RadioNetworking.syncCallLog(callerStation.getHost());
-
-        // send message
-        final var msgCmp = Component
-                .translatable("radios_simple_voice_radio.call.out_success", callEndPlayer.getUsername(),
-                        callerStation.getCallsign())
-                .withStyle(ChatFormatting.DARK_GRAY);
-        final var msgPlayerList = new ArrayList<>(Arrays.asList(callerStation.getHost(), callEndPlayer));
-
-        // exclude them from the direct send to avoid a duplicate
-        msgPlayerList.remove(invokePlayer);
-        ChatUtil.sendMessageToList(msgPlayerList, msgCmp);
-
-        return new ActionResult(msgCmp, 0);
-    }
-
-    /**
-     * Accept a callin into a running station you are hosting (the host calls this
-     * action)
-     * 
-     * @param invokePlayer player who requested this action
-     * @param playerStr    Player to accept call from
-     * @return ActionState about success
-     */
-    public static ActionResult callAccept(RSVRPlayer invokePlayer, RSVRPlayer callerPlayer) {
-        // get current station
-        final var liveStation = StationUtil.getLiveStationByHosts(invokePlayer, false);
-        if (liveStation == null) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.not_hosting"), 1);
-        }
-
-        if (callerPlayer == null) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_voicechat_player"), 1);
-        }
-
-        // check if user is an actual pending caller
-        if (!liveStation.isPendingCaller(callerPlayer)) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.call.accept_not_pending",
-                    callerPlayer.getUsername()), 1);
-        }
-
-        // the caller must not be hosting or on a call with another station
-        if (StationUtil.isHostingStation(callerPlayer, true)) {
-            return new ActionResult(Component.translatable(
-                    "radios_simple_voice_radio.call.accept_hosting", callerPlayer.getUsername()), 1);
-        }
-
-        // tune the caller out of any other station they are tuned into,
-        // same as tuning in does
-        final var pState = PersistentState.getSingleton();
-        if (pState == null) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_persistent_state"), 1);
-        }
-
-        for (final var s : pState.getStations()) {
-            if (s != liveStation) {
-                s.delStaticListener(callerPlayer);
+        // a player is only ever tuned into one station
+        for (final var other : PersistentState.getStations()) {
+            if (other != station) {
+                other.removeListener(caller);
             }
         }
 
-        // accept caller
-        if (!liveStation.acceptPendingCaller(callerPlayer)) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.call.accept_error",
-                    callerPlayer.getUsername()), 1);
-        }
-
-        // the pending call is now a live call (the host-state sync covers the
-        // live part, clear the pending flag explicitly)
-        RadioNetworking.syncPendingCall(callerPlayer, null);
-
-        // refresh the host's call log (pending moved to live)
-        RadioNetworking.syncCallLog(liveStation.getHost());
-
-        // Send message
-        final var msgCmp = Component
-                .translatable("radios_simple_voice_radio.call.accept_success", callerPlayer.getUsername(),
-                        liveStation.getCallsign())
+        final var message = tr("call.accept_success", caller.getUsername(), station.getCallsign())
                 .withStyle(ChatFormatting.DARK_GREEN);
-        ChatUtil.sendMessage(callerPlayer, msgCmp);
-
-        return new ActionResult(msgCmp, 0);
+        caller.sendMessage(message);
+        return ActionResult.ok(message);
     }
 
     /**
-     * Deny a callin into a running station you are hosting (the host calls this
-     * action)
-     * 
-     * @param invokePlayer player who requested this action
-     * @param playerStr    Player to deny call from
-     * @return ActionState about success
+     * Deny a pending call into the station the player is hosting
      */
-    public static ActionResult callDeny(RSVRPlayer invokePlayer, RSVRPlayer callerPlayer) {
-        // get current station
-        final var liveStation = StationUtil.getLiveStationByHosts(invokePlayer, false);
-        if (liveStation == null) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.not_hosting"), 1);
+    public static ActionResult callDeny(RSVRPlayer host, @Nullable RSVRPlayer caller) {
+        final var station = RadioStation.getHosted(host);
+        final var error = checkPendingCaller(station, caller);
+        if (error != null) {
+            return error;
         }
 
-        if (callerPlayer == null) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.no_voicechat_player"), 1);
-        }
+        station.removePendingCaller(caller);
 
-        // check if user is an actual pending caller
-        if (!liveStation.isPendingCaller(callerPlayer)) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.call.accept_not_pending",
-                    callerPlayer.getUsername()), 1);
-        }
-
-        // accept caller
-        if (!liveStation.delPendingCaller(callerPlayer)) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.call.deny_error",
-                    callerPlayer.getUsername()), 1);
-        }
-
-        // the denied caller no longer has a pending call
-        RadioNetworking.syncPendingCall(callerPlayer, null);
-
-        // refresh the host's call log (the pending caller is gone)
-        RadioNetworking.syncCallLog(liveStation.getHost());
-
-        // Send message
-        final var msgCmp = Component
-                .translatable("radios_simple_voice_radio.call.deny_success", callerPlayer.getUsername(),
-                        liveStation.getCallsign())
+        final var message = tr("call.deny_success", caller.getUsername(), station.getCallsign())
                 .withStyle(ChatFormatting.DARK_RED);
-        ChatUtil.sendMessage(callerPlayer, msgCmp);
+        caller.sendMessage(message);
+        return ActionResult.ok(message);
+    }
 
-        return new ActionResult(msgCmp, 0);
+    public static ActionResult callPendingList(RSVRPlayer host) {
+        final var station = RadioStation.getHosted(host);
+        if (station == null) {
+            return ActionResult.fail("error.not_hosting");
+        }
+
+        final var lines = new ArrayList<Component>();
+        for (final var caller : station.getPendingCallers()) {
+            lines.add(Component.literal(caller.getUsername() + " ").append(answerLinks(caller)));
+        }
+        return ChatUtil.list(tr("call.pending_header").withStyle(ChatFormatting.YELLOW), lines, "call.pending_empty");
+    }
+
+    public static ActionResult callList(RSVRPlayer host) {
+        final var station = RadioStation.getHosted(host);
+        if (station == null) {
+            return ActionResult.fail("error.not_hosting");
+        }
+
+        final var lines = new ArrayList<Component>();
+        for (final var caller : station.getCallers()) {
+            lines.add(Component.literal(caller.getUsername() + " ")
+                    .append(ChatUtil.commandLink(tr("link.end_call"), "/radio call end", caller.getUsername())));
+        }
+        return ChatUtil.list(tr("call.list_header").withStyle(ChatFormatting.YELLOW), lines, "call.list_empty");
     }
 
     /**
-     * Get list of calls pending
-     * 
-     * @param invokePlayer player who requested this action
-     * @return ActionState about success
+     * Ends a player's live or pending call and tells the host
+     *
+     * @return the message for the player, or null if they had no call
      */
-    public static ActionResult callPendingList(RSVRPlayer invokePlayer) {
-        // get current station
-        final var liveStation = StationUtil.getLiveStationByHosts(invokePlayer, false);
-        if (liveStation == null) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.not_hosting"), 1);
+    @Nullable
+    static Component hangUp(RSVRPlayer player) {
+        final var liveStation = RadioStation.getLive(player);
+        if (liveStation != null && liveStation.removeCaller(player)) {
+            final var message = callEndedMessage(player, liveStation);
+            ChatUtil.notifyHost(liveStation, message);
+            return message;
         }
 
-        MutableComponent headerCmp = Component
-                .translatable("radios_simple_voice_radio.call.pending_header")
-                .withStyle(ChatFormatting.YELLOW);
-
-        MutableComponent outList = Component.literal("");
-        boolean atLeastOne = false;
-        for (var s : liveStation.getPendingCallers()) {
-            atLeastOne = true;
-            outList.append(Component.literal("\n"));
-
-            final var usernameCmp = Component.literal(s.getUsername());
-            final var callAcceptCMD = "/radio call accept " + ChatUtil.escapeCommandArg(s.getUsername());
-            final var acceptCmp = ChatUtil.clickableLink(
-                    Component.translatable("radios_simple_voice_radio.link.accept"), callAcceptCMD);
-            final var callDenyCMD = "/radio call deny " + ChatUtil.escapeCommandArg(s.getUsername());
-            final var denyCmp = ChatUtil.clickableLink(
-                    Component.translatable("radios_simple_voice_radio.link.deny"), callDenyCMD);
-
-            outList.append(usernameCmp).append(Component.literal(" ")).append(acceptCmp).append(" / ").append(denyCmp);
+        final var pendingStation = StationUtil.getPendingStation(player);
+        if (pendingStation != null && pendingStation.removePendingCaller(player)) {
+            ChatUtil.notifyHost(pendingStation,
+                    tr("call.out_pending_host", player.getUsername(), pendingStation.getCallsign())
+                            .withStyle(ChatFormatting.DARK_GRAY));
+            return tr("call.out_pending_success", pendingStation.getCallsign()).withStyle(ChatFormatting.DARK_GRAY);
         }
 
-        if (atLeastOne) {
-            outList = headerCmp.append(outList);
-            return new ActionResult(outList, 0);
-        }
+        return null;
+    }
 
-        return new ActionResult(Component.translatable("radios_simple_voice_radio.call.pending_empty"), 0);
+    private static Component callEndedMessage(RSVRPlayer caller, RadioStation station) {
+        return tr("call.out_success", caller.getUsername(), station.getCallsign())
+                .withStyle(ChatFormatting.DARK_GRAY);
     }
 
     /**
-     * Get list of pending calls pending
-     * 
-     * @param invokePlayer player who requested this action
-     * @return ActionState about success
+     * @return what is wrong with answering this call, or null if nothing is
      */
-    public static ActionResult callList(RSVRPlayer invokePlayer) {
-        // get current station
-        final var liveStation = StationUtil.getLiveStationByHosts(invokePlayer, false);
-        if (liveStation == null) {
-            return new ActionResult(Component.translatable("radios_simple_voice_radio.error.not_hosting"), 1);
+    @Nullable
+    private static ActionResult checkPendingCaller(@Nullable RadioStation station, @Nullable RSVRPlayer caller) {
+        if (station == null) {
+            return ActionResult.fail("error.not_hosting");
         }
 
-        MutableComponent headerCmp = Component
-                .translatable("radios_simple_voice_radio.call.list_header")
-                .withStyle(ChatFormatting.YELLOW);
-
-        MutableComponent outList = Component.literal("");
-        boolean atLeastOne = false;
-        for (var s : liveStation.getCallers()) {
-            atLeastOne = true;
-            outList.append(Component.literal("\n"));
-
-            final var usernameCmp = Component.literal(s.getUsername());
-            final var callEndCMD = "/radio call end " + ChatUtil.escapeCommandArg(s.getUsername());
-            final var callEndCmp = ChatUtil.clickableLink(
-                    Component.translatable("radios_simple_voice_radio.link.end_call"), callEndCMD);
-
-            outList.append(usernameCmp).append(Component.literal(" ")).append(callEndCmp);
+        if (caller == null) {
+            return ActionResult.fail("error.no_voicechat_player");
         }
 
-        if (atLeastOne) {
-            outList = headerCmp.append(outList);
-            return new ActionResult(outList, 0);
-        }
+        return station.isPendingCaller(caller) ? null
+                : ActionResult.fail("call.accept_not_pending", caller.getUsername());
+    }
 
-        return new ActionResult(Component.translatable("radios_simple_voice_radio.call.list_empty"), 0);
+    private static MutableComponent answerLinks(RSVRPlayer caller) {
+        return Component.empty()
+                .append(ChatUtil.commandLink(tr("link.accept"), "/radio call accept", caller.getUsername()))
+                .append(" / ")
+                .append(ChatUtil.commandLink(tr("link.deny"), "/radio call deny", caller.getUsername()));
     }
 }

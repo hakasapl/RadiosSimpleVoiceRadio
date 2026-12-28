@@ -1,390 +1,311 @@
 package com.github.hakasapl.radiossimplevoiceradio.types;
 
-import java.util.List;
-import java.util.Locale;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ConcurrentHashMap;
+
+import javax.annotation.Nullable;
 
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
-import com.github.hakasapl.radiossimplevoiceradio.state.DiscChannelManager;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
-import de.maxhenkel.voicechat.api.audiochannel.LocationalAudioChannel;
 import de.maxhenkel.voicechat.api.audiochannel.StaticAudioChannel;
+import de.maxhenkel.voicechat.api.packets.MicrophonePacket;
 
+/**
+ * A radio station. Stations are only changed on the server thread, and every
+ * change also updates the clients it affects. The voice chat thread only uses
+ * {@link #getLive(UUID)} and {@link #broadcast}, which are safe to call from it.
+ */
 public class RadioStation {
+    public static final Codec<RadioStation> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+            // MAX 16 fields here
+            Codec.STRING.fieldOf("name").forGetter(RadioStation::getCallsign),
+            Codec.STRING.fieldOf("owner").forGetter(RadioStation::getOwner),
+            Codec.STRING.fieldOf("owneruuid").forGetter(station -> station.ownerUUID.toString()))
+            .apply(instance, RadioStation::decode));
+
+    // the station each player is currently on the air with, as host or caller
+    private static final Map<UUID, RadioStation> LIVE = new ConcurrentHashMap<>();
+
     // STATIC VARS (they do not change across sessions)
-    private String callsign;
-    private String owner;
-    private UUID ownerUUID;
+    private final String callsign;
+    private final String owner;
+    private final UUID ownerUUID;
 
     // DYNAMIC VARS (they are reset and change on every session)
-    private RSVRPlayer host;
-    private boolean isUp;
-    private StaticAudioChannel staticChannel;
-    private CopyOnWriteArrayList<RSVRPlayer> staticListeners;
-    private CopyOnWriteArrayList<LocationalAudioChannel> discChannels;
-    private CopyOnWriteArrayList<RSVRPlayer> callers;
-    private CopyOnWriteArrayList<RSVRPlayer> pendingCallers;
+    // the station is up while it has a host
+    private volatile RSVRPlayer host;
+    private final Set<RSVRPlayer> listeners = new LinkedHashSet<>();
+    private final Set<RSVRPlayer> callers = new LinkedHashSet<>();
+    private final Set<RSVRPlayer> pendingCallers = new LinkedHashSet<>();
+    private final Set<RadioJukebox> jukeboxes = ConcurrentHashMap.newKeySet();
+    // Every speaker gets their own channel, the same way voice chat groups do
+    // it: a channel is a single audio stream, so two people talking at once
+    // cannot share one.
+    private final Map<UUID, StaticAudioChannel> speakerChannels = new ConcurrentHashMap<>();
 
     public RadioStation(String callsign, String owner, UUID ownerUUID) {
         this.callsign = callsign;
         this.owner = owner;
         this.ownerUUID = ownerUUID;
-        this.host = null;
-        this.isUp = false;
-        this.staticChannel = null;
-        this.staticListeners = new CopyOnWriteArrayList<>();
-        this.discChannels = new CopyOnWriteArrayList<>();
-        this.callers = new CopyOnWriteArrayList<>();
-        this.pendingCallers = new CopyOnWriteArrayList<>();
     }
-
-    public String getCallsign() {
-        return callsign;
-    }
-
-    public UUID getOwnerUUID() {
-        return ownerUUID;
-    }
-
-    public String getOwnerUUIDStr() {
-        // a null ownerUUID means the station is corrupt
-        return (ownerUUID == null) ? "" : ownerUUID.toString();
-    }
-
-    public String getOwner() {
-        return owner;
-    }
-
-    public RSVRPlayer getHost() {
-        return host;
-    }
-
-    public boolean isUp() {
-        return isUp;
-    }
-
-    public StaticAudioChannel getStaticChannel() {
-        return staticChannel;
-    }
-
-    public List<RSVRPlayer> getStaticListeners() {
-        return staticListeners;
-    }
-
-    public CopyOnWriteArrayList<LocationalAudioChannel> getDiscChannels() {
-        return discChannels;
-    }
-
-    public List<RSVRPlayer> getCallers() {
-        return callers;
-    }
-
-    public List<RSVRPlayer> getPendingCallers() {
-        return pendingCallers;
-    }
-
-    public boolean bringUp(RSVRPlayer host) {
-        if (isUp()) {
-            return false;
-        }
-
-        final var serverAPI = RadiosSimpleVoiceRadioVoicechatPlugin.voicechatServerApi;
-        if (serverAPI == null) {
-            return false;
-        }
-
-        this.host = host;
-
-        final var channelUUID = UUID.randomUUID();
-        final var channel = serverAPI.createStaticAudioChannel(channelUUID);
-        channel.setBypassGroupIsolation(true);
-        channel.setCategory(RadiosSimpleVoiceRadioVoicechatPlugin.RADIO_STATIC_CATEGORY);
-        channel.addTarget(host.getVoicechatConnection());
-        staticChannel = channel;
-
-        RadioNetworking.syncHostState(host, getCallsign(), true);
-
-        // the host's call log starts empty with the new station
-        RadioNetworking.syncCallLog(host);
-
-        isUp = true;
-
-        // the station is on the air now, let every client update its station list
-        RadioNetworking.broadcastStationList();
-
-        return true;
-    }
-
-    public boolean bringDown() {
-        if (!isUp()) {
-            // already down
-            return false;
-        }
-
-        // tell everyone who was listening we are going down
-        for (final var listener : this.staticListeners) {
-            RadioNetworking.syncTunedState(listener, null);
-        }
-
-        // tell everyone who was called in they are no longer hosting
-        for (final var caller : this.callers) {
-            RadioNetworking.syncHostState(caller, null, false);
-        }
-
-        // tell everyone with a pending call it is gone
-        for (final var pendingCaller : this.pendingCallers) {
-            RadioNetworking.syncPendingCall(pendingCaller, null);
-        }
-
-        this.callers.clear();
-        this.pendingCallers.clear();
-
-        this.staticChannel.clearTargets();
-        this.staticListeners.clear();
-        this.staticChannel.flush();
-        this.staticChannel = null;
-
-        DiscChannelManager.clearStationChannels(this);
-        for (final var c : getDiscChannels()) {
-            c.flush();
-        }
-        discChannels.clear();
-
-        // must notify the host before nulling it out, since the sync
-        // method is a no-op for a null player
-        RadioNetworking.syncHostState(host, null, false);
-        this.host = null;
-
-        isUp = false;
-
-        // the station is off the air now, let every client update its station list
-        RadioNetworking.broadcastStationList();
-
-        return true;
-    }
-
-    public boolean addStaticListener(RSVRPlayer newListener) {
-        if (!isUp()) {
-            // station is down
-            return false;
-        }
-
-        if (staticListeners.contains(newListener)) {
-            // already tuned in
-            return false;
-        }
-
-        if (staticListeners.add(newListener)) {
-            getStaticChannel().addTarget(newListener.getVoicechatConnection());
-            RadioNetworking.syncTunedState(newListener, callsign);
-            return true;
-        }
-
-        return false;
-    }
-
-    public boolean delStaticListener(RSVRPlayer oldListener) {
-        if (!isUp()) {
-            // station is down
-            return false;
-        }
-
-        if (staticListeners.remove(oldListener)) {
-            getStaticChannel().removeTarget(oldListener.getVoicechatConnection());
-            RadioNetworking.syncTunedState(oldListener, null);
-            return true;
-        }
-
-        return false;
-    }
-
-    public boolean isStaticListener(RSVRPlayer listener) {
-        if (!isUp()) {
-            // station is down
-            return false;
-        }
-
-        return staticListeners.contains(listener);
-    }
-
-    public boolean refreshPlayerConnection(RSVRPlayer oldPlayer, RSVRPlayer newPlayer) {
-        if (!isUp() || oldPlayer == null || newPlayer == null) {
-            return false;
-        }
-
-        final boolean present = host.equals(oldPlayer)
-                || callers.contains(oldPlayer)
-                || pendingCallers.contains(oldPlayer)
-                || staticListeners.contains(oldPlayer);
-        if (!present) {
-            return false;
-        }
-
-        // the static channel targets the host and every listener's connection
-        if (host.equals(oldPlayer) || staticListeners.contains(oldPlayer)) {
-            staticChannel.removeTarget(oldPlayer.getVoicechatConnection());
-            staticChannel.addTarget(newPlayer.getVoicechatConnection());
-        }
-
-        if (host.equals(oldPlayer)) {
-            host = newPlayer;
-        }
-
-        if (callers.remove(oldPlayer)) {
-            callers.add(newPlayer);
-        }
-
-        if (pendingCallers.remove(oldPlayer)) {
-            pendingCallers.add(newPlayer);
-        }
-
-        if (staticListeners.remove(oldPlayer)) {
-            staticListeners.add(newPlayer);
-        }
-
-        return true;
-    }
-
-    private boolean addCaller(RSVRPlayer newCaller) {
-        if (!isUp()) {
-            return false;
-        }
-
-        // if result is false that's fine, they were already tuned in
-        addStaticListener(newCaller);
-        if (callers.add(newCaller)) {
-            // the caller is in the host state (they can see the station screen
-            // actions and the host indicator), but is not the station host
-            RadioNetworking.syncHostState(newCaller, getCallsign(), false);
-            return true;
-        }
-
-        return false;
-    }
-
-    public boolean delCaller(RSVRPlayer oldCaller) {
-        if (!isUp()) {
-            return false;
-        }
-
-        // we DO NOT remove their static listener here since they should stay as a tuner
-        // after hanging up
-        // delStaticListener(oldCaller);
-        if (callers.remove(oldCaller)) {
-            RadioNetworking.syncHostState(oldCaller, null, false);
-            return true;
-        }
-
-        return false;
-    }
-
-    public boolean isCaller(RSVRPlayer caller) {
-        if (!isUp()) {
-            return false;
-        }
-
-        return callers.contains(caller);
-    }
-
-    public boolean addPendingCaller(RSVRPlayer newPendingCaller) {
-        if (!isUp()) {
-            return false;
-        }
-
-        return pendingCallers.add(newPendingCaller);
-    }
-
-    public boolean delPendingCaller(RSVRPlayer oldPendingCaller) {
-        if (!isUp()) {
-            return false;
-        }
-
-        return pendingCallers.remove(oldPendingCaller);
-    }
-
-    public boolean isPendingCaller(RSVRPlayer pendingCaller) {
-        if (!isUp()) {
-            return false;
-        }
-
-        return pendingCallers.contains(pendingCaller);
-    }
-
-    public boolean acceptPendingCaller(RSVRPlayer pendingCaller) {
-        delPendingCaller(pendingCaller);
-        return addCaller(pendingCaller);
-    }
-
-    public boolean addDiscChannel(LocationalAudioChannel discChannel) {
-        if (discChannel == null || discChannels.contains(discChannel)) {
-            return false;
-        }
-
-        return discChannels.add(discChannel);
-    }
-
-    public boolean delDiscChannel(LocationalAudioChannel discChannel) {
-        if (discChannel == null) {
-            return false;
-        }
-
-        return discChannels.remove(discChannel);
-    }
-
-    public boolean isDiscChannel(LocationalAudioChannel discChannel) {
-        return discChannel != null && discChannels.contains(discChannel);
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        // if itself, is equal
-        if (o == this) {
-            return true;
-        }
-
-        // if not a radio station object, not equal
-        if (!(o instanceof RadioStation)) {
-            return false;
-        }
-
-        // we consider radio stations equal on callsign only (case-insensitive),
-        // other vars are irrelevant
-        RadioStation rs = (RadioStation) o;
-        if (rs.getCallsign().equalsIgnoreCase(getCallsign())) {
-            return true;
-        }
-
-        // otherwise not equal
-        return false;
-    }
-
-    @Override
-    public int hashCode() {
-        return getCallsign().toLowerCase(Locale.ROOT).hashCode();
-    }
-
-    public static final Codec<RadioStation> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            // MAX 16 fields here
-            Codec.STRING.fieldOf("name").forGetter(RadioStation::getCallsign),
-            Codec.STRING.fieldOf("owner").forGetter(RadioStation::getOwner),
-            Codec.STRING.fieldOf("owneruuid").forGetter(RadioStation::getOwnerUUIDStr))
-            .apply(instance, RadioStation::decode));
 
     private static RadioStation decode(String callsign, String owner, String ownerUUID) {
-        UUID parsed;
+        UUID parsed = null;
         try {
             parsed = UUID.fromString(ownerUUID);
         } catch (IllegalArgumentException e) {
             RadiosSimpleVoiceRadio.LOGGER.warn(
                     "Station {} has a corrupted owneruuid in saved data ('{}'), it will not load",
                     callsign, ownerUUID);
-            parsed = null;
         }
         return new RadioStation(callsign, owner, parsed);
+    }
+
+    /**
+     * The station a player is on the air with, either as host or as caller
+     */
+    @Nullable
+    public static RadioStation getLive(UUID player) {
+        return LIVE.get(player);
+    }
+
+    @Nullable
+    public static RadioStation getLive(RSVRPlayer player) {
+        return LIVE.get(player.getUUID());
+    }
+
+    /**
+     * The station a player is hosting
+     */
+    @Nullable
+    public static RadioStation getHosted(RSVRPlayer player) {
+        final var station = getLive(player);
+        return station != null && player.equals(station.host) ? station : null;
+    }
+
+    public static void clearLive() {
+        LIVE.clear();
+    }
+
+    public String getCallsign() {
+        return callsign;
+    }
+
+    public String getOwner() {
+        return owner;
+    }
+
+    public UUID getOwnerUUID() {
+        return ownerUUID;
+    }
+
+    @Nullable
+    public RSVRPlayer getHost() {
+        return host;
+    }
+
+    public boolean isUp() {
+        return host != null;
+    }
+
+    public Collection<RSVRPlayer> getCallers() {
+        return Collections.unmodifiableSet(callers);
+    }
+
+    public Collection<RSVRPlayer> getPendingCallers() {
+        return Collections.unmodifiableSet(pendingCallers);
+    }
+
+    public boolean isListener(RSVRPlayer player) {
+        return listeners.contains(player);
+    }
+
+    public boolean isPendingCaller(RSVRPlayer player) {
+        return pendingCallers.contains(player);
+    }
+
+    public boolean bringUp(RSVRPlayer newHost) {
+        if (isUp() || !addSpeaker(newHost)) {
+            return false;
+        }
+
+        host = newHost;
+        RadioNetworking.syncPlayerState(newHost);
+        RadioNetworking.broadcastStationList();
+        return true;
+    }
+
+    public void bringDown() {
+        if (!isUp()) {
+            return;
+        }
+
+        // callers are always listeners as well
+        final var affected = new LinkedHashSet<>(listeners);
+        affected.addAll(pendingCallers);
+        affected.add(host);
+
+        jukeboxes.forEach(RadioJukebox::turnOff);
+        speakerChannels.keySet().forEach(this::removeSpeaker);
+        listeners.clear();
+        callers.clear();
+        pendingCallers.clear();
+        host = null;
+
+        affected.forEach(RadioNetworking::syncPlayerState);
+        RadioNetworking.broadcastStationList();
+    }
+
+    public boolean addListener(RSVRPlayer player) {
+        if (!isUp() || !listeners.add(player)) {
+            return false;
+        }
+
+        speakerChannels.forEach((speaker, channel) -> {
+            if (!speaker.equals(player.getUUID())) {
+                channel.addTarget(player.getVoicechatConnection());
+            }
+        });
+        RadioNetworking.syncPlayerState(player);
+        return true;
+    }
+
+    public boolean removeListener(RSVRPlayer player) {
+        if (!listeners.remove(player)) {
+            return false;
+        }
+
+        speakerChannels.values().forEach(channel -> channel.removeTarget(player.getVoicechatConnection()));
+        RadioNetworking.syncPlayerState(player);
+        return true;
+    }
+
+    public boolean addPendingCaller(RSVRPlayer player) {
+        if (!isUp() || !pendingCallers.add(player)) {
+            return false;
+        }
+
+        syncCall(player);
+        return true;
+    }
+
+    public boolean removePendingCaller(RSVRPlayer player) {
+        if (!pendingCallers.remove(player)) {
+            return false;
+        }
+
+        syncCall(player);
+        return true;
+    }
+
+    /**
+     * Puts a pending caller on the air, which also tunes them in
+     */
+    public boolean acceptPendingCaller(RSVRPlayer player) {
+        if (!pendingCallers.contains(player) || !addSpeaker(player)) {
+            return false;
+        }
+
+        pendingCallers.remove(player);
+        callers.add(player);
+        addListener(player);
+        syncCall(player);
+        return true;
+    }
+
+    /**
+     * Ends a live call. The caller stays tuned in.
+     */
+    public boolean removeCaller(RSVRPlayer player) {
+        if (!callers.remove(player)) {
+            return false;
+        }
+
+        removeSpeaker(player.getUUID());
+        syncCall(player);
+        return true;
+    }
+
+    /**
+     * Removes a player who left from everything they were doing on this station
+     */
+    public void removePlayer(RSVRPlayer player) {
+        if (player.equals(host)) {
+            bringDown();
+            return;
+        }
+
+        removeCaller(player);
+        removePendingCaller(player);
+        removeListener(player);
+    }
+
+    void addJukebox(RadioJukebox jukebox) {
+        jukeboxes.add(jukebox);
+    }
+
+    void removeJukebox(RadioJukebox jukebox) {
+        jukeboxes.remove(jukebox);
+    }
+
+    /**
+     * Sends a speaker's voice to every listener and radio jukebox
+     */
+    public void broadcast(UUID speaker, MicrophonePacket packet) {
+        final var channel = speakerChannels.get(speaker);
+        if (channel == null) {
+            return;
+        }
+
+        channel.send(packet);
+        for (final var jukebox : jukeboxes) {
+            jukebox.send(speaker, packet);
+        }
+    }
+
+    private boolean addSpeaker(RSVRPlayer speaker) {
+        final var serverApi = RadiosSimpleVoiceRadioVoicechatPlugin.voicechatServerApi;
+        final var channel = serverApi == null ? null : serverApi.createStaticAudioChannel(UUID.randomUUID());
+        if (channel == null) {
+            return false;
+        }
+
+        channel.setBypassGroupIsolation(true);
+        channel.setCategory(RadiosSimpleVoiceRadioVoicechatPlugin.RADIO_STATIC_CATEGORY);
+
+        // everyone but the speaker hears them
+        final var audience = new LinkedHashSet<>(listeners);
+        if (host != null) {
+            audience.add(host);
+        }
+        audience.remove(speaker);
+        audience.forEach(player -> channel.addTarget(player.getVoicechatConnection()));
+
+        speakerChannels.put(speaker.getUUID(), channel);
+        LIVE.put(speaker.getUUID(), this);
+        return true;
+    }
+
+    private void removeSpeaker(UUID speaker) {
+        LIVE.remove(speaker);
+        final var channel = speakerChannels.remove(speaker);
+        if (channel != null) {
+            channel.flush();
+        }
+        jukeboxes.forEach(jukebox -> jukebox.removeSpeaker(speaker));
+    }
+
+    private void syncCall(RSVRPlayer caller) {
+        RadioNetworking.syncPlayerState(caller);
+        RadioNetworking.syncCallLog(this);
     }
 }

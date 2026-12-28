@@ -2,61 +2,83 @@ package com.github.hakasapl.radiossimplevoiceradio.util;
 
 import java.util.List;
 
+import javax.annotation.Nullable;
+
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.TooltipDisplay;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 
-public class RadioDisc {
+/**
+ * What a radio disc is set to
+ */
+public record RadioDisc(String callsign, int range) {
     public static final int DEFAULT_RANGE = 32;
 
     // NBT keys
     private static final String TAG_CALLSIGN = "rsvr_callsign";
     private static final String TAG_RANGE = "rsvr_range";
 
-    private static CompoundTag getCustomData(ItemStack stack) {
-        final var data = stack.get(DataComponents.CUSTOM_DATA);
-        return (data == null) ? new CompoundTag() : data.copyTag();
+    /**
+     * The item data a radio disc is stored in, or null if the item is not a
+     * music disc or has none. The data is immutable, so the same instance always
+     * means the same disc.
+     */
+    @Nullable
+    public static CustomData getData(ItemStack stack) {
+        return stack.has(DataComponents.JUKEBOX_PLAYABLE) ? stack.get(DataComponents.CUSTOM_DATA) : null;
+    }
+
+    /**
+     * Reads a radio disc, or null if the item is not one
+     */
+    @Nullable
+    public static RadioDisc of(ItemStack stack) {
+        final var data = getData(stack);
+        if (data == null) {
+            return null;
+        }
+
+        final var tag = data.copyTag();
+        final var callsign = tag.getString(TAG_CALLSIGN).orElse("");
+        return callsign.isEmpty() ? null : new RadioDisc(callsign, tag.getInt(TAG_RANGE).orElse(DEFAULT_RANGE));
     }
 
     public static boolean isRadioDisc(ItemStack stack) {
-        if (stack == null || stack.isEmpty() || !stack.has(DataComponents.JUKEBOX_PLAYABLE)) {
+        return of(stack) != null;
+    }
+
+    /**
+     * Whether the item is a radio disc whose station is not up. The client does
+     * not know the stations of a remote server, there this is always false.
+     */
+    public static boolean isOffAir(ItemStack stack) {
+        final var disc = PersistentState.getSingleton() == null ? null : of(stack);
+        if (disc == null) {
             return false;
         }
 
-        final var tag = getCustomData(stack);
-        return tag.contains(TAG_CALLSIGN) && !tag.getString(TAG_CALLSIGN).isEmpty();
+        final var station = PersistentState.findStation(disc.callsign());
+        return station == null || !station.isUp();
     }
 
-    public static String getCallsign(ItemStack stack) {
-        final var tag = getCustomData(stack);
-        return tag.getString(TAG_CALLSIGN).orElse(null);
-    }
+    public static void burn(ItemStack stack, RadioStation station) {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+            tag.putString(TAG_CALLSIGN, station.getCallsign());
+            tag.remove(TAG_RANGE);
+        });
 
-    public static boolean isStationUp(ItemStack stack) {
-        final var state = PersistentState.getSingleton();
-        if (state == null) {
-            // state not available (server still starting up); do not block playback
-            return true;
-        }
+        // replace any lore with the station callsign
+        stack.set(DataComponents.LORE,
+                new ItemLore(List.of(ChatUtil.tr("disc.lore.station", station.getCallsign()))));
 
-        final var station = state.getStation(getCallsign(stack));
-        return station != null && station.isUp();
-    }
-
-    public static int getRange(ItemStack stack) {
-        final var tag = getCustomData(stack);
-        return tag.getInt(TAG_RANGE).orElse(DEFAULT_RANGE);
+        // this will hide the default audio track from the tooltip
+        final var display = stack.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT);
+        stack.set(DataComponents.TOOLTIP_DISPLAY, display.withHidden(DataComponents.JUKEBOX_PLAYABLE, true));
     }
 
     public static void reset(ItemStack stack) {
@@ -65,51 +87,15 @@ public class RadioDisc {
             tag.remove(TAG_RANGE);
         });
 
-        // clear any lore that was burned onto the disc
-        stack.remove(DataComponents.LORE);
-
+        // back to the defaults of a regular disc
+        stack.set(DataComponents.LORE, ItemLore.EMPTY);
         final var display = stack.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT);
-        final var updated = display.withHidden(DataComponents.JUKEBOX_PLAYABLE, false);
-        if (updated.equals(TooltipDisplay.DEFAULT)) {
-            stack.remove(DataComponents.TOOLTIP_DISPLAY);
-        } else {
-            stack.set(DataComponents.TOOLTIP_DISPLAY, updated);
-        }
-    }
-
-    public static boolean isRadioDiscAt(LevelAccessor levelAccessor, BlockPos pos) {
-        if (!(levelAccessor instanceof Level level)) {
-            return false;
-        }
-
-        final var blockEntity = level.getBlockEntity(pos);
-        return blockEntity instanceof JukeboxBlockEntity jukebox && isRadioDisc(jukebox.getTheItem());
-    }
-
-    public static void burn(ItemStack stack, RadioStation station) {
-        if (stack == null || station == null) {
-            return;
-        }
-
-        // reset it first
-        reset(stack);
-
-        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putString(TAG_CALLSIGN, station.getCallsign()));
-
-        // replace any lore with the station callsign
-        stack.set(DataComponents.LORE,
-                new ItemLore(List.of(Component.translatable("radios_simple_voice_radio.disc.lore.station",
-                        station.getCallsign()))));
-
-        // this will hide the default audio track from the tooltip
-        final var display = stack.getOrDefault(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT);
-        stack.set(DataComponents.TOOLTIP_DISPLAY, display.withHidden(DataComponents.JUKEBOX_PLAYABLE, true));
+        stack.set(DataComponents.TOOLTIP_DISPLAY, display.withHidden(DataComponents.JUKEBOX_PLAYABLE, false));
     }
 
     public static int setRange(ItemStack stack, int range) {
         final var clampedRange = Math.clamp(range, 1, 256);
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(TAG_RANGE, clampedRange));
-
         return clampedRange;
     }
 }
