@@ -95,8 +95,6 @@
     "radios_simple_voice_radio.screen.host_log.live": "Live",
     "radios_simple_voice_radio.screen.host_log.no_text": "No text messages yet",
     "radios_simple_voice_radio.screen.host_log.go_off_air": "Go Off Air",
-    "radios_simple_voice_radio.screen.host_log.show_listeners": "Listeners",
-    "radios_simple_voice_radio.screen.listeners.title": "Listeners",
-    "radios_simple_voice_radio.screen.listeners.empty": "Nobody is tuned in",
-    "radios_simple_voice_radio.screen.listeners.close": "Close"
+    "radios_simple_voice_radio.screen.host_log.listeners": "Listeners",
+    "radios_simple_voice_radio.screen.host_log.no_listeners": "Nobody is tuned in"
 }

@@ -13,7 +13,9 @@ import net.minecraft.network.chat.Component;
  */
 public abstract class RadioListScreen extends RadioScreen {
     private static final int TOP_MARGIN = 32;
-    private static final int LIST_WIDTH = PANEL_WIDTH - 2 * LIST_INSET;
+    // four buttons fit next to each other without cutting off a label
+    private static final int LIST_PANEL_WIDTH = 296;
+    private static final int LIST_WIDTH = LIST_PANEL_WIDTH - 2 * LIST_INSET;
     private static final int FOOTER_HEIGHT = 32;
     private static final int BUTTON_HEIGHT = 20;
     private static final int BUTTON_GAP = 4;
@@ -29,7 +31,7 @@ public abstract class RadioListScreen extends RadioScreen {
 
     @Override
     protected void init() {
-        this.panelX = (this.width - PANEL_WIDTH) / 2;
+        this.panelX = (this.width - LIST_PANEL_WIDTH) / 2;
 
         // about two thirds of the space between the margins, in whole rows
         final int available = (this.height - 2 * TOP_MARGIN) * 2 / 3 - HEADER_HEIGHT - FOOTER_HEIGHT;
@@ -48,7 +50,7 @@ public abstract class RadioListScreen extends RadioScreen {
     }
 
     protected final ScreenRectangle panel() {
-        return new ScreenRectangle(this.panelX, TOP_MARGIN, PANEL_WIDTH,
+        return new ScreenRectangle(this.panelX, TOP_MARGIN, LIST_PANEL_WIDTH,
                 HEADER_HEIGHT + this.listHeight + FOOTER_HEIGHT);
     }
 

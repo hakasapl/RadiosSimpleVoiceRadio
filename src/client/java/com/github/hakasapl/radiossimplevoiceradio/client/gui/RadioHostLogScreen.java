@@ -1,7 +1,11 @@
 package com.github.hakasapl.radiossimplevoiceradio.client.gui;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -13,30 +17,50 @@ import com.github.hakasapl.radiossimplevoiceradio.network.RadioActionPayload.Act
 import com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
 /**
- * The call log (left) and text log (right) of the station the player hosts, with
- * the buttons for the station itself above the call log
+ * The callers (left), listeners (middle) and texts (right) of the station the
+ * player hosts. A click on the title of a column hides or shows its list.
  */
 public final class RadioHostLogScreen extends RadioScreen {
+    /**
+     * From left to right
+     */
+    private enum Column {
+        CALLS("host_log.call_log"),
+        LISTENERS("host_log.listeners"),
+        TEXTS("host_log.text_log");
+
+        private final Component title;
+
+        Column(String titleKey) {
+            this.title = text(titleKey);
+        }
+    }
+
     private static final int MARGIN = 8;
     private static final int BOTTOM_PAD = 8;
     private static final int GAP = 4;
-    private static final int BUTTON_HEIGHT = 20;
-    private static final int CALL_PANEL_TOP = MARGIN + BUTTON_HEIGHT + GAP;
+    private static final int STOP_BUTTON_PADDING = 6;
+    private static final int STOP_BUTTON_MIN_WIDTH = 48;
     // from the bottom of the screen to the top of the vanilla action bar message
     private static final int ACTION_BAR_TOP = 74;
+    // half of the vanilla hotbar, which is centered
+    private static final int HOTBAR_HALF_WIDTH = 91;
 
-    private RadioList callList;
-    private RadioList textList;
+    // kept while the screen is closed, so it opens the way the host left it
+    private static final Set<Column> OPEN_COLUMNS = EnumSet.of(Column.CALLS, Column.TEXTS);
+
+    private final Map<Column, RadioList> lists = new EnumMap<>(Column.class);
     private int panelWidth;
-    private int callListHeight;
-    private int textListHeight;
+    private int listHeight;
 
     // the state the lists were built from
     private @Nullable CallLog shownCallLog;
+    private @Nullable List<String> shownListeners;
     private @Nullable List<HostTextEntryPayload> shownTextLog;
 
     public RadioHostLogScreen() {
@@ -54,10 +78,14 @@ public final class RadioHostLogScreen extends RadioScreen {
     public void extractBackground(GuiGraphicsExtractor gui) {
         this.minecraft.gui.hud.extractDeferredSubtitles();
 
-        this.drawListPanel(gui, MARGIN, CALL_PANEL_TOP, this.panelWidth,
-                HEADER_HEIGHT + this.callListHeight + BOTTOM_PAD, this.callListHeight, text("host_log.call_log"));
-        this.drawListPanel(gui, this.textPanelX(), MARGIN, this.panelWidth,
-                HEADER_HEIGHT + this.textListHeight + BOTTOM_PAD, this.textListHeight, text("host_log.text_log"));
+        for (final var column : Column.values()) {
+            if (OPEN_COLUMNS.contains(column)) {
+                this.drawListPanel(gui, this.columnX(column), MARGIN, this.panelWidth,
+                        HEADER_HEIGHT + this.listHeight + BOTTOM_PAD, this.listHeight, column.title);
+            } else {
+                this.drawPanel(gui, this.columnX(column), MARGIN, this.panelWidth, HEADER_HEIGHT, column.title);
+            }
+        }
     }
 
     @Override
@@ -68,32 +96,40 @@ public final class RadioHostLogScreen extends RadioScreen {
 
     @Override
     protected void init() {
-        // both panels have to fit next to each other
-        this.panelWidth = Math.min(PANEL_WIDTH, (this.width - 2 * MARGIN - GAP) / 2);
-        final int listWidth = this.panelWidth - 2 * LIST_INSET;
+        // all columns have to fit next to each other
+        final int columns = Column.values().length;
+        this.panelWidth = Math.min(PANEL_WIDTH, (this.width - 2 * MARGIN - (columns - 1) * GAP) / columns);
 
         // the action bar stays visible, it shows the replies to the buttons
-        this.textListHeight = Math.max(RadioList.ROW_HEIGHT,
+        this.listHeight = Math.max(RadioList.ROW_HEIGHT,
                 this.height - ACTION_BAR_TOP - GAP - BOTTOM_PAD - MARGIN - HEADER_HEIGHT);
-        // the buttons are above the call log, both panels end at the same height
-        this.callListHeight = Math.max(RadioList.ROW_HEIGHT, this.textListHeight - (CALL_PANEL_TOP - MARGIN));
 
-        final var listeners = new RadioButton(text("host_log.show_listeners"), RadioButton.TINT_NONE,
-                button -> this.minecraft.setScreenAndShow(new RadioListenersScreen(this)));
+        for (final var column : Column.values()) {
+            final int x = this.columnX(column);
+            final var header = new HeaderButton(column.title, button -> this.toggle(column));
+            header.setRectangle(this.panelWidth, HEADER_HEIGHT, x, MARGIN);
+            this.addRenderableWidget(header);
+
+            final var list = new RadioList(this.minecraft, x + LIST_INSET, MARGIN + HEADER_HEIGHT,
+                    this.panelWidth - 2 * LIST_INSET, this.listHeight);
+            list.setVisible(OPEN_COLUMNS.contains(column));
+            this.lists.put(column, this.addRenderableWidget(list));
+        }
+
         final var stop = actionButton(text("host_log.go_off_air"), RadioButton.TINT_RED, Action.STATION_DOWN,
                 RadioClientState.getPlayer().live());
-        final int buttonWidth = (this.panelWidth - GAP) / 2;
-        listeners.setRectangle(buttonWidth, BUTTON_HEIGHT, MARGIN, MARGIN);
-        stop.setRectangle(buttonWidth, BUTTON_HEIGHT, MARGIN + this.panelWidth - buttonWidth, MARGIN);
-        this.addRenderableWidget(listeners);
+        // between the hotbar and the HUD indicator; a label that does not fit
+        // scrolls, like on any vanilla button
+        final int stopRight = this.width - RadioHudIndicator.MARGIN - RadioHudIndicator.BOX_SIZE - GAP;
+        final int freeWidth = stopRight - (this.width / 2 + HOTBAR_HALF_WIDTH + GAP);
+        final int stopWidth = Math.min(this.font.width(stop.getMessage()) + 2 * STOP_BUTTON_PADDING,
+                Math.max(STOP_BUTTON_MIN_WIDTH, freeWidth));
+        stop.setRectangle(stopWidth, RadioHudIndicator.BOX_SIZE, stopRight - stopWidth,
+                this.height - RadioHudIndicator.MARGIN - RadioHudIndicator.BOX_SIZE);
         this.addRenderableWidget(stop);
 
-        this.callList = this.addRenderableWidget(new RadioList(this.minecraft, MARGIN + LIST_INSET,
-                CALL_PANEL_TOP + HEADER_HEIGHT, listWidth, this.callListHeight));
-        this.textList = this.addRenderableWidget(new RadioList(this.minecraft, this.textPanelX() + LIST_INSET,
-                MARGIN + HEADER_HEIGHT, listWidth, this.textListHeight));
-
         this.shownCallLog = null;
+        this.shownListeners = null;
         this.shownTextLog = null;
         this.tick();
     }
@@ -103,24 +139,43 @@ public final class RadioHostLogScreen extends RadioScreen {
         final var callLog = RadioClientState.getCallLog();
         if (callLog != this.shownCallLog) {
             this.shownCallLog = callLog;
-            this.callList.replaceEntries(callRows(callLog));
+            this.lists.get(Column.CALLS).replaceEntries(callRows(callLog));
+        }
+
+        final var listeners = RadioClientState.getListeners();
+        if (listeners != this.shownListeners) {
+            this.shownListeners = listeners;
+            this.lists.get(Column.LISTENERS).replaceEntries(listenerRows(listeners));
         }
 
         final var textLog = RadioClientState.getTextLog();
         if (textLog != this.shownTextLog) {
             this.shownTextLog = textLog;
+            final var textList = this.lists.get(Column.TEXTS);
             // keep the newest message in view, unless the host scrolled up to read
             // older ones
-            final boolean follow = this.textList.isScrolledToBottom();
-            this.textList.replaceEntries(textRows(textLog));
+            final boolean follow = textList.isScrolledToBottom();
+            textList.replaceEntries(textRows(textLog));
             if (follow) {
-                this.textList.scrollToBottom();
+                textList.scrollToBottom();
             }
         }
     }
 
-    private int textPanelX() {
-        return this.width - MARGIN - this.panelWidth;
+    private void toggle(Column column) {
+        final boolean isOpen = !OPEN_COLUMNS.remove(column);
+        if (isOpen) {
+            OPEN_COLUMNS.add(column);
+        }
+        this.lists.get(column).setVisible(isOpen);
+    }
+
+    /**
+     * Spreads the columns from the left to the right edge of the screen
+     */
+    private int columnX(Column column) {
+        return MARGIN + column.ordinal() * (this.width - 2 * MARGIN - this.panelWidth)
+                / (Column.values().length - 1);
     }
 
     private static List<RadioList.Row> callRows(CallLog callLog) {
@@ -149,6 +204,16 @@ public final class RadioHostLogScreen extends RadioScreen {
         return rows;
     }
 
+    private static List<RadioList.Row> listenerRows(List<String> listeners) {
+        if (listeners.isEmpty()) {
+            return List.of(grayRow(text("host_log.no_listeners")));
+        }
+
+        return listeners.stream()
+                .<RadioList.Row>map(username -> new RadioList.TextRow(Component.literal(username)))
+                .toList();
+    }
+
     private static List<RadioList.Row> textRows(List<HostTextEntryPayload> textLog) {
         if (textLog.isEmpty()) {
             return List.of(grayRow(text("host_log.no_text")));
@@ -165,5 +230,27 @@ public final class RadioHostLogScreen extends RadioScreen {
 
     private static RadioList.Row grayRow(MutableComponent text) {
         return new RadioList.TextRow(text.withColor(COLOR_GRAY));
+    }
+
+    /**
+     * The clickable title of a column. The panel already draws the title, so this
+     * only adds the highlight.
+     */
+    private static final class HeaderButton extends Button {
+        private static final int HIGHLIGHT_INSET = 4;
+        private static final int COLOR_HIGHLIGHT = 0xFFFFFFFF;
+
+        HeaderButton(Component title, OnPress onPress) {
+            super(0, 0, 0, 0, title, onPress, DEFAULT_NARRATION);
+        }
+
+        @Override
+        protected void extractContents(GuiGraphicsExtractor gui) {
+            if (this.isHighlighted()) {
+                gui.outline(this.getX() + HIGHLIGHT_INSET, this.getY() + HIGHLIGHT_INSET,
+                        this.getWidth() - 2 * HIGHLIGHT_INSET, this.getHeight() - 2 * HIGHLIGHT_INSET,
+                        COLOR_HIGHLIGHT);
+            }
+        }
     }
 }

@@ -7,17 +7,20 @@ import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
+import org.jspecify.annotations.Nullable;
+
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.ComponentRenderUtils;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.narration.NarrationTrigger;
+import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
@@ -32,6 +35,8 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
 
     private static final int BUTTON_HEIGHT = 14;
     private static final int BUTTON_GAP = 4;
+    // below buttons that are under the text
+    private static final int BUTTON_MARGIN = 2;
     private static final int BUTTON_PADDING = 5;
     // of vanilla list entries, on every side
     private static final int TIME_GAP = 6;
@@ -70,6 +75,12 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
 
     @Override
     protected void extractListSeparators(GuiGraphicsExtractor gui) {
+    }
+
+    // vanilla lets the arrow keys into a hidden list
+    @Override
+    public @Nullable ComponentPath nextFocusPath(FocusNavigationEvent event) {
+        return this.isActive() ? super.nextFocusPath(event) : null;
     }
 
     // vanilla would leave the focus on a removed row, where the keyboard still
@@ -127,13 +138,14 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
     }
 
     /**
-     * A text with buttons on the right. It wraps, but next to buttons it is a
-     * single line that is cut off where it does not fit.
+     * A text that wraps, with buttons on the right, or below it if they do not
+     * leave enough room for it
      */
     static class TextRow extends Row {
         private final Component text;
         private final List<Button> buttons;
         private List<FormattedCharSequence> lines = List.of();
+        private boolean areButtonsBelow;
         private final NarratableEntry narration = new NarratableEntry() {
             @Override
             public NarrationPriority narrationPriority(NarrationTrigger trigger) {
@@ -156,12 +168,21 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
 
         @Override
         protected int layOut(int width) {
-            final int textWidth = this.textWidth(width);
-            // clipText adds dots even to a text that fits
-            this.lines = this.buttons.isEmpty() || FONT.width(this.text) <= textWidth
-                    ? FONT.split(this.text, textWidth)
-                    : List.of(ComponentRenderUtils.clipText(this.text, FONT, textWidth));
-            return ROW_HEIGHT + (this.lines.size() - 1) * FONT.lineHeight;
+            this.areButtonsBelow = false;
+            this.areButtonsBelow = !this.buttons.isEmpty() && FONT.width(this.text) > this.textWidth(width);
+            if (this.areButtonsBelow) {
+                // in a very narrow list they also have to share the row; a label
+                // that does not fit scrolls
+                final int count = this.buttons.size();
+                final int maxWidth = (this.textWidth(width) - (count - 1) * BUTTON_GAP) / count;
+                for (final var button : this.buttons) {
+                    button.setWidth(Math.min(button.getWidth(), maxWidth));
+                }
+            }
+
+            this.lines = FONT.split(this.text, this.textWidth(width));
+            return ROW_HEIGHT + (this.lines.size() - 1) * FONT.lineHeight
+                    + (this.areButtonsBelow ? BUTTON_HEIGHT + BUTTON_MARGIN : 0);
         }
 
         /**
@@ -169,6 +190,9 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
          */
         protected final int textWidth(int width) {
             int textWidth = width - 2 * CONTENT_PADDING;
+            if (this.areButtonsBelow) {
+                return textWidth;
+            }
             for (final var button : this.buttons) {
                 textWidth -= button.getWidth() + BUTTON_GAP;
             }
@@ -181,10 +205,13 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
 
         @Override
         public void extractContent(GuiGraphicsExtractor gui, boolean hovered) {
+            final int buttonY = this.areButtonsBelow
+                    ? this.getY() + this.getHeight() - BUTTON_HEIGHT - BUTTON_MARGIN
+                    : this.getY() + (this.getHeight() - BUTTON_HEIGHT) / 2;
             int right = this.getContentRight();
             for (final var button : this.buttons.reversed()) {
                 right -= button.getWidth();
-                button.setPosition(right, this.getY() + (this.getHeight() - BUTTON_HEIGHT) / 2);
+                button.setPosition(right, buttonY);
                 button.extractRenderState(gui);
                 right -= BUTTON_GAP;
             }
@@ -224,8 +251,9 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
 
         @Override
         protected int layOut(int width) {
+            final int height = super.layOut(width);
             this.isTimeBelow = this.textEnd + FONT.width(this.time()) > this.textWidth(width);
-            return super.layOut(width) + (this.isTimeBelow ? FONT.lineHeight : 0);
+            return height + (this.isTimeBelow ? FONT.lineHeight : 0);
         }
 
         @Override
@@ -233,7 +261,7 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
             super.extractContent(gui, hovered);
             gui.text(FONT, this.time(),
                     this.getContentX() + (this.isTimeBelow ? 0 : this.textEnd),
-                    this.firstLineY() + (this.isTimeBelow ? FONT.lineHeight : 0), COLOR_TIME);
+                    this.firstLineY() + (this.isTimeBelow ? super.lines.size() * FONT.lineHeight : 0), COLOR_TIME);
         }
 
         private String time() {
