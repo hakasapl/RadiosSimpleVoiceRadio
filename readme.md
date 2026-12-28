@@ -4,7 +4,7 @@ This fabric mod implements a simple radio system, designed to be used on vanilla
 
 ## Design Specification
 
-The initial spec was designed by [Radio_Iron](https://namemc.com/profile/Radio_Iron.1).
+The initial spec was designed by [Radio_Iron](https://namemc.com/profile/Radio_Iron.1). The final product is *mostly* the same as this spec.
 
 ![Initial design spec drawing by Radio_Iron](https://github.com/hakasapl/RadiosSimpleVoiceRadio/blob/master/design.jpg?raw=true)
 
