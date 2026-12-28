@@ -10,20 +10,21 @@ import com.github.hakasapl.radiossimplevoiceradio.network.RadioActionPayload;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioActionPayload.Action;
 import com.github.hakasapl.radiossimplevoiceradio.network.StationListPayload;
 import com.github.hakasapl.radiossimplevoiceradio.network.StationListPayload.StationInfo;
-import com.github.hakasapl.radiossimplevoiceradio.network.StationListRequestPayload;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 
 /**
- * The list of all stations, with buttons to tune into or call the picked one
+ * The list of all stations, with buttons to tune into or call the picked one.
+ * The server keeps the list up to date while this is open.
  */
-public class RadioStationScreen extends RadioScreen {
+public final class RadioStationScreen extends RadioScreen {
     private static final int TOP_MARGIN = 32;
     private static final int FOOTER_HEIGHT = 32;
     private static final int BUTTON_HEIGHT = 20;
     private static final int BUTTON_GAP = 4;
+    private static final int LIST_WIDTH = PANEL_WIDTH - 2 * LIST_INSET;
     private static final int COLOR_WHITE = 0xFFFFFF;
 
     private RadioList list;
@@ -40,8 +41,6 @@ public class RadioStationScreen extends RadioScreen {
 
     public RadioStationScreen() {
         super(text("station_list.title"));
-        // the known list is shown until the answer arrives
-        RadiosSimpleVoiceRadioClient.send(new StationListRequestPayload());
     }
 
     @Override
@@ -53,7 +52,7 @@ public class RadioStationScreen extends RadioScreen {
         this.listHeight = Math.max(1, available / RadioList.ROW_HEIGHT) * RadioList.ROW_HEIGHT;
 
         this.list = this.addRenderableWidget(new RadioList(this.minecraft, this.panelX + LIST_INSET,
-                TOP_MARGIN + HEADER_HEIGHT, this.listHeight));
+                TOP_MARGIN + HEADER_HEIGHT, LIST_WIDTH, this.listHeight));
         this.refresh();
     }
 
@@ -67,7 +66,7 @@ public class RadioStationScreen extends RadioScreen {
     @Override
     public void extractBackground(GuiGraphicsExtractor gui) {
         super.extractBackground(gui);
-        this.drawPanel(gui, this.panelX, TOP_MARGIN, HEADER_HEIGHT + this.listHeight + FOOTER_HEIGHT,
+        this.drawPanel(gui, this.panelX, TOP_MARGIN, PANEL_WIDTH, HEADER_HEIGHT + this.listHeight + FOOTER_HEIGHT,
                 this.listHeight, this.title);
     }
 

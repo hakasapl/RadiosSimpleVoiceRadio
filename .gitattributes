@@ -1,0 +1,8 @@
+# LF everywhere, except for the scripts Windows runs
+* text=auto eol=lf
+*.bat text eol=crlf
+
+*.jar binary
+*.jpg binary
+*.png binary
+*.pxo binary

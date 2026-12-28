@@ -27,7 +27,7 @@ public record RadioActionPayload(Action action, String target) implements Custom
     }
 
     public static final StreamCodec<RegistryFriendlyByteBuf, RadioActionPayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT.map(id -> Action.values()[id], Action::ordinal), RadioActionPayload::action,
+            RadioNetworking.enumCodec(Action.values()), RadioActionPayload::action,
             ByteBufCodecs.stringUtf8(16), RadioActionPayload::target,
             RadioActionPayload::new);
 

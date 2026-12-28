@@ -3,8 +3,6 @@ package com.github.hakasapl.radiossimplevoiceradio.actions;
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
-import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
-import com.github.hakasapl.radiossimplevoiceradio.util.StationUtil;
 
 public final class ActionsTune {
     private ActionsTune() {
@@ -21,20 +19,19 @@ public final class ActionsTune {
         }
 
         if (!station.isUp()) {
-            return ActionResult.fail("error.station_down", callsign);
+            return ActionResult.fail("error.station_down", station.getCallsign());
         }
 
-        if (station.isListener(player)) {
-            return ActionResult.fail("tune.in_already", callsign);
+        if (player.getTunedStation() == station) {
+            return ActionResult.fail("tune.in_already", station.getCallsign());
         }
 
-        if (RadioStation.getLive(player) != null) {
+        if (player.getLiveStation() != null) {
             return ActionResult.fail("tune.in_hosting");
         }
 
-        removeListener(player);
         station.addListener(player);
-        return ActionResult.ok("tune.in_success", callsign);
+        return ActionResult.ok("tune.in_success", station.getCallsign());
     }
 
     /**
@@ -42,12 +39,8 @@ public final class ActionsTune {
      */
     public static ActionResult tuneOut(RSVRPlayer player) {
         final boolean callEnded = ActionsCall.hangUp(player) != null;
-        final boolean tunedOut = removeListener(player);
+        final var station = player.getTunedStation();
+        final boolean tunedOut = station != null && station.removeListener(player);
         return callEnded || tunedOut ? ActionResult.ok("tune.out_success") : ActionResult.fail("tune.out_nothing");
-    }
-
-    private static boolean removeListener(RSVRPlayer player) {
-        final var station = StationUtil.getTunedInStation(player);
-        return station != null && station.removeListener(player);
     }
 }

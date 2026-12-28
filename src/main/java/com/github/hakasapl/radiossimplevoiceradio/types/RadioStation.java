@@ -8,7 +8,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-import javax.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadioVoicechatPlugin;
@@ -18,22 +18,20 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import de.maxhenkel.voicechat.api.audiochannel.StaticAudioChannel;
 import de.maxhenkel.voicechat.api.packets.MicrophonePacket;
+import net.minecraft.network.chat.Component;
 
 /**
  * A radio station. Stations are only changed on the server thread, and every
- * change also updates the clients it affects. The voice chat thread only uses
- * {@link #getLive(UUID)} and {@link #broadcast}, which are safe to call from it.
+ * change also updates the players and clients it affects. The voice chat threads
+ * only use {@link #broadcast}.
  */
-public class RadioStation {
+public final class RadioStation {
     public static final Codec<RadioStation> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             // MAX 16 fields here
             Codec.STRING.fieldOf("name").forGetter(RadioStation::getCallsign),
             Codec.STRING.fieldOf("owner").forGetter(RadioStation::getOwner),
             Codec.STRING.fieldOf("owneruuid").forGetter(station -> station.ownerUUID.toString()))
             .apply(instance, RadioStation::decode));
-
-    // the station each player is currently on the air with, as host or caller
-    private static final Map<UUID, RadioStation> LIVE = new ConcurrentHashMap<>();
 
     // STATIC VARS (they do not change across sessions)
     private final String callsign;
@@ -70,32 +68,6 @@ public class RadioStation {
         return new RadioStation(callsign, owner, parsed);
     }
 
-    /**
-     * The station a player is on the air with, either as host or as caller
-     */
-    @Nullable
-    public static RadioStation getLive(UUID player) {
-        return LIVE.get(player);
-    }
-
-    @Nullable
-    public static RadioStation getLive(RSVRPlayer player) {
-        return LIVE.get(player.getUUID());
-    }
-
-    /**
-     * The station a player is hosting
-     */
-    @Nullable
-    public static RadioStation getHosted(RSVRPlayer player) {
-        final var station = getLive(player);
-        return station != null && player.equals(station.host) ? station : null;
-    }
-
-    public static void clearLive() {
-        LIVE.clear();
-    }
-
     public String getCallsign() {
         return callsign;
     }
@@ -106,6 +78,10 @@ public class RadioStation {
 
     public UUID getOwnerUUID() {
         return ownerUUID;
+    }
+
+    public boolean isOwner(UUID player) {
+        return player.equals(ownerUUID);
     }
 
     @Nullable
@@ -125,22 +101,18 @@ public class RadioStation {
         return Collections.unmodifiableSet(pendingCallers);
     }
 
-    public boolean isListener(RSVRPlayer player) {
-        return listeners.contains(player);
-    }
-
-    public boolean isPendingCaller(RSVRPlayer player) {
-        return pendingCallers.contains(player);
-    }
-
+    /**
+     * Starts broadcasting. A host does not listen to another station.
+     */
     public boolean bringUp(RSVRPlayer newHost) {
         if (isUp() || !addSpeaker(newHost)) {
             return false;
         }
 
         host = newHost;
+        leaveTunedStation(newHost);
         RadioNetworking.syncPlayerState(newHost);
-        RadioNetworking.broadcastStationList();
+        RadioNetworking.syncStationList();
         return true;
     }
 
@@ -155,20 +127,30 @@ public class RadioStation {
         affected.add(host);
 
         jukeboxes.forEach(RadioJukebox::turnOff);
-        speakerChannels.keySet().forEach(this::removeSpeaker);
+        removeSpeaker(host);
+        callers.forEach(this::removeSpeaker);
+        listeners.forEach(player -> player.setTunedStation(null));
+        pendingCallers.forEach(player -> player.setPendingStation(null));
         listeners.clear();
         callers.clear();
         pendingCallers.clear();
         host = null;
 
         affected.forEach(RadioNetworking::syncPlayerState);
-        RadioNetworking.broadcastStationList();
+        RadioNetworking.syncStationList();
     }
 
+    /**
+     * Tunes a player in, and out of the station they were tuned into before
+     */
     public boolean addListener(RSVRPlayer player) {
-        if (!isUp() || !listeners.add(player)) {
+        if (!isUp() || listeners.contains(player)) {
             return false;
         }
+
+        leaveTunedStation(player);
+        listeners.add(player);
+        player.setTunedStation(this);
 
         speakerChannels.forEach((speaker, channel) -> {
             if (!speaker.equals(player.getUUID())) {
@@ -184,6 +166,7 @@ public class RadioStation {
             return false;
         }
 
+        player.setTunedStation(null);
         speakerChannels.values().forEach(channel -> channel.removeTarget(player.getVoicechatConnection()));
         RadioNetworking.syncPlayerState(player);
         return true;
@@ -194,6 +177,7 @@ public class RadioStation {
             return false;
         }
 
+        player.setPendingStation(this);
         syncCall(player);
         return true;
     }
@@ -203,6 +187,7 @@ public class RadioStation {
             return false;
         }
 
+        player.setPendingStation(null);
         syncCall(player);
         return true;
     }
@@ -216,6 +201,7 @@ public class RadioStation {
         }
 
         pendingCallers.remove(player);
+        player.setPendingStation(null);
         callers.add(player);
         addListener(player);
         syncCall(player);
@@ -230,23 +216,19 @@ public class RadioStation {
             return false;
         }
 
-        removeSpeaker(player.getUUID());
+        removeSpeaker(player);
         syncCall(player);
         return true;
     }
 
     /**
-     * Removes a player who left from everything they were doing on this station
+     * Tells the host about something their host log panel also shows, so it is
+     * only sent while the panel is hidden
      */
-    public void removePlayer(RSVRPlayer player) {
-        if (player.equals(host)) {
-            bringDown();
-            return;
+    public void notifyHost(Component message) {
+        if (isUp() && !host.isHostPanelVisible()) {
+            host.sendMessage(message);
         }
-
-        removeCaller(player);
-        removePendingCaller(player);
-        removeListener(player);
     }
 
     void addJukebox(RadioJukebox jukebox) {
@@ -273,7 +255,7 @@ public class RadioStation {
     }
 
     private boolean addSpeaker(RSVRPlayer speaker) {
-        final var serverApi = RadiosSimpleVoiceRadioVoicechatPlugin.voicechatServerApi;
+        final var serverApi = RadiosSimpleVoiceRadioVoicechatPlugin.getServerApi();
         final var channel = serverApi == null ? null : serverApi.createStaticAudioChannel(UUID.randomUUID());
         if (channel == null) {
             return false;
@@ -291,17 +273,24 @@ public class RadioStation {
         audience.forEach(player -> channel.addTarget(player.getVoicechatConnection()));
 
         speakerChannels.put(speaker.getUUID(), channel);
-        LIVE.put(speaker.getUUID(), this);
+        speaker.setLiveStation(this);
         return true;
     }
 
-    private void removeSpeaker(UUID speaker) {
-        LIVE.remove(speaker);
-        final var channel = speakerChannels.remove(speaker);
+    private void removeSpeaker(RSVRPlayer speaker) {
+        speaker.setLiveStation(null);
+        final var channel = speakerChannels.remove(speaker.getUUID());
         if (channel != null) {
             channel.flush();
         }
-        jukeboxes.forEach(jukebox -> jukebox.removeSpeaker(speaker));
+        jukeboxes.forEach(jukebox -> jukebox.removeSpeaker(speaker.getUUID()));
+    }
+
+    private static void leaveTunedStation(RSVRPlayer player) {
+        final var station = player.getTunedStation();
+        if (station != null) {
+            station.removeListener(player);
+        }
     }
 
     private void syncCall(RSVRPlayer caller) {

@@ -7,8 +7,8 @@ import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Runs the actions the client's radio GUI asks for, the same ones the commands
@@ -18,14 +18,23 @@ public final class RadioActionHandler {
     private RadioActionHandler() {
     }
 
-    public static void handle(RadioActionPayload payload, ServerPlayNetworking.Context context) {
-        final var mcPlayer = context.player();
+    /**
+     * @param allowed false if the player is sending too many actions
+     */
+    static void handle(RadioActionPayload payload, ServerPlayer mcPlayer, boolean allowed) {
         if (!mcPlayer.isAlive()) {
             return;
         }
 
         final var player = PlayerList.get(mcPlayer);
-        final var result = player == null ? ActionResult.fail("error.no_voicechat") : run(payload, player);
+        final ActionResult result;
+        if (!allowed) {
+            result = ActionResult.fail("error.too_fast");
+        } else if (player == null) {
+            result = ActionResult.fail("error.no_voicechat");
+        } else {
+            result = run(payload, player);
+        }
 
         final var color = result.success() ? ChatFormatting.GREEN : ChatFormatting.RED;
         mcPlayer.sendSystemMessage(result.message().copy().withStyle(color), true);

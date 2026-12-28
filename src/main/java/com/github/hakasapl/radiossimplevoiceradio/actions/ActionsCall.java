@@ -4,15 +4,13 @@ import static com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil.tr;
 
 import java.util.ArrayList;
 
-import javax.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 import com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil;
-import com.github.hakasapl.radiossimplevoiceradio.util.Permissions;
-import com.github.hakasapl.radiossimplevoiceradio.util.StationUtil;
 import com.mojang.brigadier.arguments.StringArgumentType;
 
 import net.minecraft.ChatFormatting;
@@ -27,17 +25,17 @@ public final class ActionsCall {
      * Call into the station the player is tuned into
      */
     public static ActionResult callIn(RSVRPlayer player) {
-        final var station = StationUtil.getTunedInStation(player);
+        final var station = player.getTunedStation();
         return station == null ? ActionResult.fail("error.not_tuned_in") : callIn(player, station);
     }
 
     public static ActionResult callIn(RSVRPlayer player, String callsign) {
         final var station = PersistentState.findStation(callsign);
-        return station == null ? ActionResult.fail("call.in_not_found") : callIn(player, station);
+        return station == null ? ActionResult.fail("error.station_missing", callsign) : callIn(player, station);
     }
 
     private static ActionResult callIn(RSVRPlayer player, RadioStation station) {
-        if (RadioStation.getLive(player) != null) {
+        if (player.getLiveStation() != null) {
             return ActionResult.fail("call.in_elsewhere");
         }
 
@@ -45,17 +43,17 @@ public final class ActionsCall {
             return ActionResult.fail("error.in_group");
         }
 
-        final var pendingStation = StationUtil.getPendingStation(player);
+        final var pendingStation = player.getPendingStation();
         if (pendingStation != null) {
             return ActionResult.fail(
                     pendingStation == station ? "call.in_pending_here" : "call.in_pending_elsewhere");
         }
 
         if (!station.addPendingCaller(player)) {
-            return ActionResult.fail("call.in_not_up");
+            return ActionResult.fail("error.station_down", station.getCallsign());
         }
 
-        ChatUtil.notifyHost(station, tr("call.incoming", player.getUsername())
+        station.notifyHost(tr("call.incoming", player.getUsername())
                 .append(" ").append(answerLinks(player)));
 
         return ActionResult.ok("call.in_success", station.getCallsign());
@@ -70,30 +68,28 @@ public final class ActionsCall {
     }
 
     /**
-     * End another player's live call (pending calls are handled by callDeny)
+     * End the live call of a player on the station the host is hosting (pending
+     * calls are handled by callDeny)
      */
-    public static ActionResult callOut(RSVRPlayer player, @Nullable RSVRPlayer caller) {
+    public static ActionResult callOut(RSVRPlayer host, @Nullable RSVRPlayer caller) {
+        // a caller may also name themselves
+        if (host.equals(caller)) {
+            return callOut(host);
+        }
+
+        final var station = host.getHostedStation();
+        if (station == null) {
+            return ActionResult.fail("error.not_hosting");
+        }
+
         if (caller == null) {
             return ActionResult.fail("error.no_voicechat_player");
         }
 
-        if (caller.equals(player)) {
-            return callOut(player);
-        }
-
-        final var station = RadioStation.getLive(caller);
-        if (station == null) {
-            if (StationUtil.getPendingStation(caller) != null) {
-                // the second name is part of a command, so it gets escaped
-                return ActionResult.fail("call.out_pending_other", caller.getUsername(),
-                        StringArgumentType.escapeIfRequired(caller.getUsername()));
-            }
-
-            return ActionResult.fail("call.out_not_called_other");
-        }
-
-        if (!Permissions.canOperateOnStation(station, player, true)) {
-            return ActionResult.fail("error.no_permission_on");
+        if (caller.getPendingStation() == station) {
+            // the second name is part of a command, so it gets escaped
+            return ActionResult.fail("call.out_pending_other", caller.getUsername(),
+                    StringArgumentType.escapeIfRequired(caller.getUsername()));
         }
 
         if (!station.removeCaller(caller)) {
@@ -102,10 +98,6 @@ public final class ActionsCall {
 
         final var message = callEndedMessage(caller, station);
         caller.sendMessage(message);
-        if (!player.equals(station.getHost())) {
-            ChatUtil.notifyHost(station, message);
-        }
-
         return ActionResult.ok(message);
     }
 
@@ -113,13 +105,13 @@ public final class ActionsCall {
      * Accept a pending call into the station the player is hosting
      */
     public static ActionResult callAccept(RSVRPlayer host, @Nullable RSVRPlayer caller) {
-        final var station = RadioStation.getHosted(host);
+        final var station = host.getHostedStation();
         final var error = checkPendingCaller(station, caller);
         if (error != null) {
             return error;
         }
 
-        if (RadioStation.getLive(caller) != null) {
+        if (caller.getLiveStation() != null) {
             return ActionResult.fail("call.accept_hosting", caller.getUsername());
         }
 
@@ -129,13 +121,6 @@ public final class ActionsCall {
 
         if (!station.acceptPendingCaller(caller)) {
             return ActionResult.fail("call.accept_error", caller.getUsername());
-        }
-
-        // a player is only ever tuned into one station
-        for (final var other : PersistentState.getStations()) {
-            if (other != station) {
-                other.removeListener(caller);
-            }
         }
 
         final var message = tr("call.accept_success", caller.getUsername(), station.getCallsign())
@@ -148,7 +133,7 @@ public final class ActionsCall {
      * Deny a pending call into the station the player is hosting
      */
     public static ActionResult callDeny(RSVRPlayer host, @Nullable RSVRPlayer caller) {
-        final var station = RadioStation.getHosted(host);
+        final var station = host.getHostedStation();
         final var error = checkPendingCaller(station, caller);
         if (error != null) {
             return error;
@@ -163,7 +148,7 @@ public final class ActionsCall {
     }
 
     public static ActionResult callPendingList(RSVRPlayer host) {
-        final var station = RadioStation.getHosted(host);
+        final var station = host.getHostedStation();
         if (station == null) {
             return ActionResult.fail("error.not_hosting");
         }
@@ -176,7 +161,7 @@ public final class ActionsCall {
     }
 
     public static ActionResult callList(RSVRPlayer host) {
-        final var station = RadioStation.getHosted(host);
+        final var station = host.getHostedStation();
         if (station == null) {
             return ActionResult.fail("error.not_hosting");
         }
@@ -196,16 +181,16 @@ public final class ActionsCall {
      */
     @Nullable
     static Component hangUp(RSVRPlayer player) {
-        final var liveStation = RadioStation.getLive(player);
+        final var liveStation = player.getLiveStation();
         if (liveStation != null && liveStation.removeCaller(player)) {
             final var message = callEndedMessage(player, liveStation);
-            ChatUtil.notifyHost(liveStation, message);
+            liveStation.notifyHost(message);
             return message;
         }
 
-        final var pendingStation = StationUtil.getPendingStation(player);
+        final var pendingStation = player.getPendingStation();
         if (pendingStation != null && pendingStation.removePendingCaller(player)) {
-            ChatUtil.notifyHost(pendingStation,
+            pendingStation.notifyHost(
                     tr("call.out_pending_host", player.getUsername(), pendingStation.getCallsign())
                             .withStyle(ChatFormatting.DARK_GRAY));
             return tr("call.out_pending_success", pendingStation.getCallsign()).withStyle(ChatFormatting.DARK_GRAY);
@@ -232,7 +217,7 @@ public final class ActionsCall {
             return ActionResult.fail("error.no_voicechat_player");
         }
 
-        return station.isPendingCaller(caller) ? null
+        return caller.getPendingStation() == station ? null
                 : ActionResult.fail("call.accept_not_pending", caller.getUsername());
     }
 

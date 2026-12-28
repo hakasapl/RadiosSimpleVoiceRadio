@@ -33,7 +33,7 @@ public final class ActionsDisc {
 
             // Burn the disk! BURN IT WITH FIRE!!
             RadioDisc.burn(disc, station);
-            return ActionResult.ok("disc.burn_success", callsign);
+            return ActionResult.ok("disc.burn_success", station.getCallsign());
         });
     }
 
@@ -60,7 +60,8 @@ public final class ActionsDisc {
                 return ActionResult.fail("disc.not_radio_disc");
             }
 
-            return ActionResult.ok("disc.range_success", RadioDisc.setRange(disc, range));
+            RadioDisc.setRange(disc, range);
+            return ActionResult.ok("disc.range_success", range);
         });
     }
 

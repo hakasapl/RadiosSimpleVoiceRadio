@@ -100,7 +100,7 @@ public final class RadioJukebox {
     }
 
     private LocationalAudioChannel createChannel() {
-        final var serverApi = RadiosSimpleVoiceRadioVoicechatPlugin.voicechatServerApi;
+        final var serverApi = RadiosSimpleVoiceRadioVoicechatPlugin.getServerApi();
         final var pos = jukebox.getBlockPos();
         final var channel = serverApi.createLocationalAudioChannel(
                 UUID.randomUUID(),

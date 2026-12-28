@@ -9,7 +9,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
  * Server -> client: all stations. canOperate is whether the receiving player
- * may bring the station up.
+ * owns the station.
  */
 public record StationListPayload(List<StationInfo> stations) implements CustomPacketPayload {
 

@@ -2,11 +2,12 @@ package com.github.hakasapl.radiossimplevoiceradio;
 
 import java.io.IOException;
 import java.util.UUID;
+import java.util.function.Consumer;
 
-import javax.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 import javax.imageio.ImageIO;
 
-import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
+import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
 import com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil;
 
 import de.maxhenkel.voicechat.api.VoicechatConnection;
@@ -18,17 +19,26 @@ import de.maxhenkel.voicechat.api.events.JoinGroupEvent;
 import de.maxhenkel.voicechat.api.events.MicrophonePacketEvent;
 import de.maxhenkel.voicechat.api.events.PlayerDisconnectedEvent;
 import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
+import net.minecraft.server.MinecraftServer;
 
 /**
  * The connection to Simple Voice Chat. Its events can run on the voice chat
  * threads.
  */
-public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
+public final class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
 
     public static final String RADIO_STATIC_CATEGORY = "rsvr_static";
     public static final String RADIO_DISC_CATEGORY = "rsvr_disc";
 
-    public static volatile VoicechatServerApi voicechatServerApi;
+    private static volatile VoicechatServerApi voicechatServerApi;
+
+    /**
+     * The voice chat API, or null before the voice chat server has started
+     */
+    @Nullable
+    public static VoicechatServerApi getServerApi() {
+        return voicechatServerApi;
+    }
 
     @Override
     public String getPluginId() {
@@ -71,7 +81,7 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
      */
     private void onMicrophonePacket(MicrophonePacketEvent event) {
         final var sender = getUUID(event.getSenderConnection());
-        final var station = sender == null ? null : RadioStation.getLive(sender);
+        final var station = sender == null ? null : PlayerList.getLiveStation(sender);
         if (station == null || event.getPacket().isWhispering()) {
             return;
         }
@@ -82,20 +92,20 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
 
     private void onPlayerDisconnected(PlayerDisconnectedEvent event) {
         final var uuid = event.getPlayerUuid();
-        executeOnServerThread(() -> RadiosSimpleVoiceRadio.removePlayer(uuid));
+        executeOnServerThread(server -> RadiosSimpleVoiceRadio.removePlayer(uuid));
     }
 
     private void denyGroupIfLive(@Nullable VoicechatConnection connection, Runnable deny) {
         final var uuid = getUUID(connection);
-        if (uuid == null || RadioStation.getLive(uuid) == null) {
+        if (uuid == null || PlayerList.getLiveStation(uuid) == null) {
             return;
         }
 
         deny.run();
-        executeOnServerThread(() -> {
-            final var player = RadiosSimpleVoiceRadio.SERVER.getPlayerList().getPlayer(uuid);
+        executeOnServerThread(server -> {
+            final var player = server.getPlayerList().getPlayer(uuid);
             if (player != null) {
-                player.sendSystemMessage(ChatUtil.tr("error.group_while_hosting"));
+                player.sendSystemMessage(ChatUtil.tr("error.group_while_live"));
             }
         });
     }
@@ -105,19 +115,18 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
         return connection == null ? null : connection.getPlayer().getUuid();
     }
 
-    private static void executeOnServerThread(Runnable runnable) {
-        final var server = RadiosSimpleVoiceRadio.SERVER;
+    private static void executeOnServerThread(Consumer<MinecraftServer> action) {
+        final var server = RadiosSimpleVoiceRadio.getServer();
         if (server != null) {
             // runs right away when this already is the server thread
-            server.execute(runnable);
+            server.execute(() -> action.accept(server));
         }
     }
 
     /**
      * Reads a 16x16 icon
      */
-    @Nullable
-    private static int[][] readIcon(String path) {
+    private static int @Nullable [][] readIcon(String path) {
         try (var stream = RadiosSimpleVoiceRadioVoicechatPlugin.class.getResourceAsStream(path)) {
             final var image = ImageIO.read(stream);
             final var icon = new int[16][16];

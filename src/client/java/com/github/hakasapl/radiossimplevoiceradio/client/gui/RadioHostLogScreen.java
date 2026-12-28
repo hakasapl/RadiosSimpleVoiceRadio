@@ -15,14 +15,18 @@ import net.minecraft.network.chat.Component;
 /**
  * The call log (left) and text log (right) of the station the player hosts
  */
-public class RadioHostLogScreen extends RadioScreen {
+public final class RadioHostLogScreen extends RadioScreen {
     private static final int MARGIN = 8;
     private static final int BOTTOM_PAD = 8;
     private static final int GAP = 4;
     private static final int STOP_BUTTON_PADDING = 6;
+    private static final int STOP_BUTTON_MIN_WIDTH = 48;
+    // half of the vanilla hotbar, which is centered
+    private static final int HOTBAR_HALF_WIDTH = 91;
 
     private RadioList callList;
     private RadioList textList;
+    private int panelWidth;
     private int listHeight;
 
     // the state the lists were built from
@@ -45,8 +49,9 @@ public class RadioHostLogScreen extends RadioScreen {
         this.minecraft.gui.hud.extractDeferredSubtitles();
 
         final int panelHeight = HEADER_HEIGHT + this.listHeight + BOTTOM_PAD;
-        this.drawPanel(gui, MARGIN, MARGIN, panelHeight, this.listHeight, text("host_log.call_log"));
-        this.drawPanel(gui, this.textPanelX(), MARGIN, panelHeight, this.listHeight, text("host_log.text_log"));
+        this.drawPanel(gui, MARGIN, MARGIN, this.panelWidth, panelHeight, this.listHeight, text("host_log.call_log"));
+        this.drawPanel(gui, this.textPanelX(), MARGIN, this.panelWidth, panelHeight, this.listHeight,
+                text("host_log.text_log"));
     }
 
     @Override
@@ -57,6 +62,10 @@ public class RadioHostLogScreen extends RadioScreen {
 
     @Override
     protected void init() {
+        // both panels have to fit next to each other
+        this.panelWidth = Math.min(PANEL_WIDTH, (this.width - 2 * MARGIN - GAP) / 2);
+        final int listWidth = this.panelWidth - 2 * LIST_INSET;
+
         // the bottom row stays free for the stop button, which sits left of the
         // HUD indicator
         final int bottomRowY = this.height - RadioHudIndicator.MARGIN - RadioHudIndicator.BOX_SIZE;
@@ -64,15 +73,19 @@ public class RadioHostLogScreen extends RadioScreen {
                 bottomRowY - GAP - BOTTOM_PAD - MARGIN - HEADER_HEIGHT);
 
         this.callList = this.addRenderableWidget(new RadioList(this.minecraft, MARGIN + LIST_INSET,
-                MARGIN + HEADER_HEIGHT, this.listHeight));
+                MARGIN + HEADER_HEIGHT, listWidth, this.listHeight));
         this.textList = this.addRenderableWidget(new RadioList(this.minecraft, this.textPanelX() + LIST_INSET,
-                MARGIN + HEADER_HEIGHT, this.listHeight));
+                MARGIN + HEADER_HEIGHT, listWidth, this.listHeight));
 
         final var stop = actionButton(text("host_log.stop_broadcasting"), RadioButton.TINT_RED, Action.STATION_DOWN,
                 RadioClientState.getPlayer().live());
-        stop.setSize(this.font.width(stop.getMessage()) + 2 * STOP_BUTTON_PADDING, RadioHudIndicator.BOX_SIZE);
-        stop.setPosition(this.width - RadioHudIndicator.MARGIN - RadioHudIndicator.BOX_SIZE - GAP - stop.getWidth(),
-                bottomRowY);
+        // beside the hotbar; a label that does not fit scrolls, like on any
+        // vanilla button
+        final int stopRight = this.width - RadioHudIndicator.MARGIN - RadioHudIndicator.BOX_SIZE - GAP;
+        final int freeWidth = stopRight - (this.width / 2 + HOTBAR_HALF_WIDTH + GAP);
+        final int stopWidth = Math.min(this.font.width(stop.getMessage()) + 2 * STOP_BUTTON_PADDING,
+                Math.max(STOP_BUTTON_MIN_WIDTH, freeWidth));
+        stop.setRectangle(stopWidth, RadioHudIndicator.BOX_SIZE, stopRight - stopWidth, bottomRowY);
         this.addRenderableWidget(stop);
 
         this.shownCallLog = null;
@@ -98,7 +111,7 @@ public class RadioHostLogScreen extends RadioScreen {
     }
 
     private int textPanelX() {
-        return this.width - MARGIN - PANEL_WIDTH;
+        return this.width - MARGIN - this.panelWidth;
     }
 
     private static List<RadioList.Row> callRows(HostCallLogPayload callLog) {

@@ -2,7 +2,7 @@ package com.github.hakasapl.radiossimplevoiceradio.util;
 
 import java.util.List;
 
-import javax.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
@@ -18,6 +18,8 @@ import net.minecraft.world.item.component.TooltipDisplay;
  */
 public record RadioDisc(String callsign, int range) {
     public static final int DEFAULT_RANGE = 32;
+    public static final int MIN_RANGE = 1;
+    public static final int MAX_RANGE = 256;
 
     // NBT keys
     private static final String TAG_CALLSIGN = "rsvr_callsign";
@@ -45,7 +47,13 @@ public record RadioDisc(String callsign, int range) {
 
         final var tag = data.copyTag();
         final var callsign = tag.getString(TAG_CALLSIGN).orElse("");
-        return callsign.isEmpty() ? null : new RadioDisc(callsign, tag.getInt(TAG_RANGE).orElse(DEFAULT_RANGE));
+        if (callsign.isEmpty()) {
+            return null;
+        }
+
+        // the item may not come from this mod's commands
+        final int range = Math.clamp(tag.getInt(TAG_RANGE).orElse(DEFAULT_RANGE), MIN_RANGE, MAX_RANGE);
+        return new RadioDisc(callsign, range);
     }
 
     public static boolean isRadioDisc(ItemStack stack) {
@@ -93,9 +101,7 @@ public record RadioDisc(String callsign, int range) {
         stack.set(DataComponents.TOOLTIP_DISPLAY, display.withHidden(DataComponents.JUKEBOX_PLAYABLE, false));
     }
 
-    public static int setRange(ItemStack stack, int range) {
-        final var clampedRange = Math.clamp(range, 1, 256);
-        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(TAG_RANGE, clampedRange));
-        return clampedRange;
+    public static void setRange(ItemStack stack, int range) {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(TAG_RANGE, range));
     }
 }

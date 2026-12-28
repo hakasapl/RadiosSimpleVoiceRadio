@@ -2,12 +2,12 @@ package com.github.hakasapl.radiossimplevoiceradio.client;
 
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 import com.github.hakasapl.radiossimplevoiceradio.client.cfg.RadioKeybinds;
-import com.github.hakasapl.radiossimplevoiceradio.client.cfg.RadiosSimpleVoiceRadioClientConfig;
 import com.github.hakasapl.radiossimplevoiceradio.client.gui.RadioHostLogScreen;
 import com.github.hakasapl.radiossimplevoiceradio.client.gui.RadioHudIndicator;
 import com.github.hakasapl.radiossimplevoiceradio.client.gui.RadioStationScreen;
 import com.github.hakasapl.radiossimplevoiceradio.client.state.RadioClientState;
-import com.github.hakasapl.radiossimplevoiceradio.network.HostGuiPrefPayload;
+import com.github.hakasapl.radiossimplevoiceradio.network.OpenScreenPayload;
+import com.github.hakasapl.radiossimplevoiceradio.network.OpenScreenPayload.RadioScreenType;
 import com.github.hakasapl.radiossimplevoiceradio.network.PlayerStatePayload;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
 
@@ -20,17 +20,15 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
-public class RadiosSimpleVoiceRadioClient implements ClientModInitializer {
+public final class RadiosSimpleVoiceRadioClient implements ClientModInitializer {
     // the host closed the log themselves, so it does not come back on its own
     private static boolean hostLogDismissed = false;
-    // whether the server was last told that the host log is shown
-    private static boolean hostLogReported = false;
+    // the screen the server was last told about
+    private static RadioScreenType reportedScreen = RadioScreenType.NONE;
     private static String lastHostedCallsign = "";
 
     @Override
     public void onInitializeClient() {
-        RadiosSimpleVoiceRadioClientConfig.init();
-
         ClientPlayNetworking.registerGlobalReceiver(RadioNetworking.PLAYER_STATE,
                 (payload, context) -> RadioClientState.setPlayer(payload));
         ClientPlayNetworking.registerGlobalReceiver(RadioNetworking.STATION_LIST,
@@ -71,7 +69,7 @@ public class RadiosSimpleVoiceRadioClient implements ClientModInitializer {
 
     private static void reset() {
         RadioClientState.reset();
-        hostLogReported = false;
+        reportedScreen = RadioScreenType.NONE;
     }
 
     private static void tick(Minecraft client) {
@@ -105,12 +103,19 @@ public class RadiosSimpleVoiceRadioClient implements ClientModInitializer {
             client.setScreenAndShow(null);
         }
 
-        // the server only sends the host's messages to chat while the log is
-        // not shown, whatever the reason
-        final boolean hostLogShown = client.gui.screen() instanceof RadioHostLogScreen;
-        if (hostLogShown != hostLogReported) {
-            hostLogReported = hostLogShown;
-            send(new HostGuiPrefPayload(hostLogShown));
+        // whatever opened, closed or covered them
+        final var shownScreen = getShownScreen(client);
+        if (shownScreen != reportedScreen) {
+            reportedScreen = shownScreen;
+            send(new OpenScreenPayload(shownScreen));
         }
+    }
+
+    private static RadioScreenType getShownScreen(Minecraft client) {
+        return switch (client.gui.screen()) {
+            case RadioStationScreen _ -> RadioScreenType.STATION_LIST;
+            case RadioHostLogScreen _ -> RadioScreenType.HOST_LOG;
+            case null, default -> RadioScreenType.NONE;
+        };
     }
 }

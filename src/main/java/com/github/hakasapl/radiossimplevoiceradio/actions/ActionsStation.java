@@ -10,8 +10,6 @@ import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 import com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil;
-import com.github.hakasapl.radiossimplevoiceradio.util.Permissions;
-import com.github.hakasapl.radiossimplevoiceradio.util.StationUtil;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -61,7 +59,7 @@ public final class ActionsStation {
 
         final var limit = RadiosSimpleVoiceRadioConfig.get().getMaxStationsPerUser();
         if (limit > RadiosSimpleVoiceRadioConfig.UNLIMITED_STATIONS
-                && StationUtil.countOwnedStations(player) >= limit) {
+                && countOwnedStations(player) >= limit) {
             return ActionResult.fail("station.add_limit_reached", limit);
         }
 
@@ -77,7 +75,7 @@ public final class ActionsStation {
             return ActionResult.fail("error.station_missing", callsign);
         }
 
-        if (!Permissions.canOperateOnStation(station, player, false)) {
+        if (!station.isOwner(player.getUUID())) {
             return ActionResult.fail("error.no_permission");
         }
 
@@ -86,11 +84,11 @@ public final class ActionsStation {
         }
 
         state.removeStation(station);
-        return ActionResult.ok("station.delete_success", callsign);
+        return ActionResult.ok("station.delete_success", station.getCallsign());
     }
 
     /**
-     * Bring up a station with the player as its host
+     * Bring up a station with its owner as the host
      */
     public static ActionResult stationUp(RSVRPlayer player, String callsign) {
         final var station = PersistentState.findStation(callsign);
@@ -98,11 +96,11 @@ public final class ActionsStation {
             return ActionResult.fail("error.station_missing", callsign);
         }
 
-        if (!Permissions.canOperateOnStation(station, player, false)) {
+        if (!station.isOwner(player.getUUID())) {
             return ActionResult.fail("error.no_permission");
         }
 
-        if (RadioStation.getLive(player) != null) {
+        if (player.getLiveStation() != null) {
             return ActionResult.fail("error.hosting_or_calledin");
         }
 
@@ -111,7 +109,7 @@ public final class ActionsStation {
         }
 
         // it would go stale once they host
-        if (StationUtil.getPendingStation(player) != null) {
+        if (player.getPendingStation() != null) {
             return ActionResult.fail("station.up_call_pending");
         }
 
@@ -120,16 +118,10 @@ public final class ActionsStation {
         }
 
         if (!station.bringUp(player)) {
-            return ActionResult.fail("station.up_generic_fail", callsign);
+            return ActionResult.fail("station.up_generic_fail", station.getCallsign());
         }
 
-        // a host does not listen to another station
-        final var tunedInStation = StationUtil.getTunedInStation(player);
-        if (tunedInStation != null) {
-            tunedInStation.removeListener(player);
-        }
-
-        return ActionResult.ok("station.up_success", callsign);
+        return ActionResult.ok("station.up_success", station.getCallsign());
     }
 
     public static ActionResult stationDown(RSVRPlayer player, String callsign) {
@@ -138,7 +130,7 @@ public final class ActionsStation {
             return ActionResult.fail("error.station_missing", callsign);
         }
 
-        if (!Permissions.canOperateOnStation(station, player, true)) {
+        if (!station.isOwner(player.getUUID())) {
             return ActionResult.fail("error.no_permission");
         }
 
@@ -147,6 +139,12 @@ public final class ActionsStation {
         }
 
         station.bringDown();
-        return ActionResult.ok("station.down_success", callsign);
+        return ActionResult.ok("station.down_success", station.getCallsign());
+    }
+
+    private static long countOwnedStations(RSVRPlayer player) {
+        return PersistentState.getStations().stream()
+                .filter(station -> station.isOwner(player.getUUID()))
+                .count();
     }
 }

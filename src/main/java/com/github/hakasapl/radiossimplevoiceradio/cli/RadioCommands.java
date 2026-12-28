@@ -14,6 +14,7 @@ import com.github.hakasapl.radiossimplevoiceradio.cfg.RadiosSimpleVoiceRadioConf
 import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
+import com.github.hakasapl.radiossimplevoiceradio.util.RadioDisc;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
@@ -95,7 +96,8 @@ public final class RadioCommands {
                                         getCallsign(context))))))
                         .then(literal("reset")
                                 .executes(asPlayer((player, context) -> ActionsDisc.resetDisc(player))))
-                        .then(literal("range").then(argument("range", IntegerArgument.integer())
+                        .then(literal("range").then(argument("range",
+                                IntegerArgument.integer(RadioDisc.MIN_RANGE, RadioDisc.MAX_RANGE))
                                 .executes(asPlayer((player, context) -> ActionsDisc.rangeDisc(player,
                                         IntegerArgument.getInteger(context, "range"))))))));
 
@@ -129,8 +131,8 @@ public final class RadioCommands {
     }
 
     /**
-     * A command on another player, who is null if they have no voice chat
-     * connection
+     * A command on another player, who is null if they are not connected
+     * to the voice chat
      */
     private static Command<CommandSourceStack> onTarget(BiFunction<RSVRPlayer, RSVRPlayer, ActionResult> action) {
         return asPlayer((player, context) -> action.apply(player,

@@ -3,7 +3,7 @@ package com.github.hakasapl.radiossimplevoiceradio.state;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import javax.annotation.Nullable;
+import org.jspecify.annotations.Nullable;
 
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
@@ -15,7 +15,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
-public class PersistentState extends SavedData {
+public final class PersistentState extends SavedData {
     private static final Codec<PersistentState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             // MAX 16 fields here
             RadioStation.CODEC.listOf().fieldOf("stations").forGetter(state -> state.stations))
@@ -84,14 +84,14 @@ public class PersistentState extends SavedData {
 
         stations.add(station);
         setDirty();
-        RadioNetworking.broadcastStationList();
+        RadioNetworking.syncStationList();
         return true;
     }
 
     public void removeStation(RadioStation station) {
         if (stations.remove(station)) {
             setDirty();
-            RadioNetworking.broadcastStationList();
+            RadioNetworking.syncStationList();
         }
     }
 }

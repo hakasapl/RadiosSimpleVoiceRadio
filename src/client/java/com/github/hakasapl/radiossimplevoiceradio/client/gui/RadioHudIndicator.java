@@ -8,7 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 
-public class RadioHudIndicator {
+public final class RadioHudIndicator {
 
     static final int BOX_SIZE = 32;
     static final int MARGIN = 4;

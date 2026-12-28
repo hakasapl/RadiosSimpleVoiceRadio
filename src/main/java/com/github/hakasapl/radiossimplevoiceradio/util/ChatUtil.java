@@ -3,7 +3,6 @@ package com.github.hakasapl.radiossimplevoiceradio.util;
 import java.util.List;
 
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
-import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 import com.mojang.brigadier.arguments.StringArgumentType;
 
 import net.minecraft.ChatFormatting;
@@ -45,16 +44,5 @@ public final class ChatUtil {
 
         lines.forEach(line -> header.append("\n").append(line));
         return ActionResult.ok(header);
-    }
-
-    /**
-     * Tells the host of a station about something their host log panel also
-     * shows, so it is only sent while the panel is hidden
-     */
-    public static void notifyHost(RadioStation station, Component message) {
-        final var host = station.getHost();
-        if (host != null && !host.isHostPanelVisible()) {
-            host.sendMessage(message);
-        }
     }
 }

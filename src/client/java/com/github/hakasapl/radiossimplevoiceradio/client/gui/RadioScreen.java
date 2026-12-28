@@ -20,7 +20,6 @@ public abstract class RadioScreen extends Screen {
     protected static final int PANEL_WIDTH = 236;
     protected static final int HEADER_HEIGHT = 24;
     protected static final int LIST_INSET = 8;
-    protected static final int LIST_WIDTH = PANEL_WIDTH - 2 * LIST_INSET;
 
     protected static final int COLOR_YELLOW = 0xFFFF55;
     protected static final int COLOR_GREEN = 0x55FF55;
@@ -65,20 +64,21 @@ public abstract class RadioScreen extends Screen {
     /**
      * Draws a panel with a title and an inset for a list
      */
-    protected void drawPanel(GuiGraphicsExtractor gui, int x, int y, int height, int listHeight, Component title) {
-        gui.blitSprite(GuiPipeline.TEXTURED, PANEL_SPRITE, x, y, PANEL_WIDTH, height);
+    protected void drawPanel(GuiGraphicsExtractor gui, int x, int y, int width, int height, int listHeight,
+            Component title) {
+        gui.blitSprite(GuiPipeline.TEXTURED, PANEL_SPRITE, x, y, width, height);
 
         // sunken like an inventory slot: dark top and left edge, light bottom and
         // right edge
         final int left = x + LIST_INSET;
         final int top = y + HEADER_HEIGHT;
-        final int right = left + LIST_WIDTH;
+        final int right = x + width - LIST_INSET;
         final int bottom = top + listHeight;
         gui.fill(left - 1, top - 1, right + 1, bottom + 1, COLOR_LIST_HIGHLIGHT);
         gui.fill(left - 1, top - 1, right, bottom, COLOR_LIST_SHADOW);
         gui.fill(left, top, right, bottom, COLOR_LIST);
 
-        gui.text(this.font, title, x + (PANEL_WIDTH - this.font.width(title)) / 2,
+        gui.text(this.font, title, x + (width - this.font.width(title)) / 2,
                 y + (HEADER_HEIGHT - this.font.lineHeight) / 2 + 1, COLOR_TITLE, false);
     }
 

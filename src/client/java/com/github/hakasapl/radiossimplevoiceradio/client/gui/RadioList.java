@@ -18,6 +18,7 @@ import net.minecraft.client.gui.narration.NarrationTrigger;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
 /**
  * The scrolling list inside a radio panel
@@ -28,14 +29,22 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
     private static final int BUTTON_HEIGHT = 14;
     private static final int BUTTON_GAP = 4;
     private static final int BUTTON_PADDING = 5;
+    // of vanilla list entries, on every side
+    private static final int CONTENT_PADDING = 2;
     private static final int COLOR_TEXT = 0xFFFFFFFF;
     private static final int COLOR_SELECTION = 0xFF808080;
     private static final int COLOR_SELECTION_FILL = 0xFF000000;
 
-    RadioList(Minecraft minecraft, int x, int y, int height) {
-        super(minecraft, RadioScreen.LIST_WIDTH, height, y, ROW_HEIGHT);
+    RadioList(Minecraft minecraft, int x, int y, int width, int height) {
+        super(minecraft, width, height, y, ROW_HEIGHT);
         this.setX(x);
         this.centerListVertically = false;
+    }
+
+    // rows can be taller than the default, for texts with several lines
+    @Override
+    protected int addEntry(Row row) {
+        return this.addEntry(row, row.layOut(this.getRowWidth()));
     }
 
     // leaves room for the scrollbar
@@ -65,17 +74,26 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
     abstract static class Row extends ContainerObjectSelectionList.Entry<Row> {
         protected static final Font FONT = Minecraft.getInstance().font;
 
+        /**
+         * @return the height the row needs at this width
+         */
+        protected int layOut(int width) {
+            return ROW_HEIGHT;
+        }
+
         protected final int textY() {
             return this.getY() + (this.getHeight() - FONT.lineHeight) / 2 + 1;
         }
     }
 
     /**
-     * A line of text, cut off where it does not fit, with buttons on the right
+     * A text with buttons on the right. It wraps, but next to buttons it is a
+     * single line that is cut off where it does not fit.
      */
     static class TextRow extends Row {
         private final Component text;
         private final List<Button> buttons;
+        private List<FormattedCharSequence> lines = List.of();
         private final NarratableEntry narration = new NarratableEntry() {
             @Override
             public NarrationPriority narrationPriority(NarrationTrigger trigger) {
@@ -97,6 +115,20 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
         }
 
         @Override
+        protected int layOut(int width) {
+            int textWidth = width - 2 * CONTENT_PADDING;
+            for (final var button : this.buttons) {
+                textWidth -= button.getWidth() + BUTTON_GAP;
+            }
+
+            // clipText adds dots even to a text that fits
+            this.lines = this.buttons.isEmpty() || FONT.width(this.text) <= textWidth
+                    ? FONT.split(this.text, textWidth)
+                    : List.of(ComponentRenderUtils.clipText(this.text, FONT, textWidth));
+            return ROW_HEIGHT + (this.lines.size() - 1) * FONT.lineHeight;
+        }
+
+        @Override
         public void extractContent(GuiGraphicsExtractor gui, boolean hovered) {
             int right = this.getContentRight();
             for (final var button : this.buttons.reversed()) {
@@ -106,12 +138,11 @@ class RadioList extends ContainerObjectSelectionList<RadioList.Row> {
                 right -= BUTTON_GAP;
             }
 
-            final int maxWidth = right - this.getContentX();
-            // clipText adds the dots even to a text that fits
-            final var line = FONT.width(this.text) <= maxWidth
-                    ? this.text.getVisualOrderText()
-                    : ComponentRenderUtils.clipText(this.text, FONT, maxWidth);
-            gui.text(FONT, line, this.getContentX(), this.textY(), COLOR_TEXT);
+            int lineY = this.getY() + (ROW_HEIGHT - FONT.lineHeight) / 2 + 1;
+            for (final var line : this.lines) {
+                gui.text(FONT, line, this.getContentX(), lineY, COLOR_TEXT);
+                lineY += FONT.lineHeight;
+            }
         }
 
         @Override
