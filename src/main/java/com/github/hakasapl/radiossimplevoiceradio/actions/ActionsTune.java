@@ -68,12 +68,17 @@ public class ActionsTune {
         if (callerStation != null && callerStation.delCaller(invokePlayer)) {
             callEnded = true;
 
+            // refresh the host's call log (the caller is gone)
+            RadioNetworking.syncCallLog(callerStation.getHost());
+
             // only notify the host directly if they are a different player
+            // and have the host log panel hidden, which does not show it
             final var msgCmp = Component
                     .translatable("radios_simple_voice_radio.call.out_success", invokePlayer.getUsername(),
                             callerStation.getCallsign())
                     .withStyle(ChatFormatting.DARK_GRAY);
-            if (!callerStation.getHost().equals(invokePlayer)) {
+            if (!callerStation.getHost().equals(invokePlayer)
+                    && !RadioNetworking.hostSuppressesChat(callerStation.getHost())) {
                 ChatUtil.sendMessage(callerStation.getHost(), msgCmp);
             }
         } else {
@@ -85,13 +90,18 @@ public class ActionsTune {
                 // the pending call is gone, tell the caller so their UI can update
                 RadioNetworking.syncPendingCall(invokePlayer, null);
 
+                // refresh the host's call log (the pending caller is gone)
+                RadioNetworking.syncCallLog(pendingStation.getHost());
+
                 final var pendingMsgCmp = Component
                         .translatable("radios_simple_voice_radio.call.out_pending_success",
                                 pendingStation.getCallsign())
                         .withStyle(ChatFormatting.DARK_GRAY);
 
                 // only notify the host directly if they are a different player
-                if (!pendingStation.getHost().equals(invokePlayer)) {
+                // and have the host log panel hidden, which does not show it
+                if (!pendingStation.getHost().equals(invokePlayer)
+                        && !RadioNetworking.hostSuppressesChat(pendingStation.getHost())) {
                     ChatUtil.sendMessage(pendingStation.getHost(), pendingMsgCmp);
                 }
 

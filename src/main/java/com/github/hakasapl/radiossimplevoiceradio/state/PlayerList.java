@@ -79,8 +79,9 @@ public class PlayerList {
         }
 
         for (var p : getPlayerList()) {
-            final var checkUUID = p.getPlayer().getUUID();
-            if (checkUUID.equals(sp.getUUID())) {
+            // a stale entry may have lost its player reference, never NPE on it
+            final var mcPlayer = p.getPlayer();
+            if (mcPlayer != null && mcPlayer.getUUID().equals(sp.getUUID())) {
                 return p;
             }
         }

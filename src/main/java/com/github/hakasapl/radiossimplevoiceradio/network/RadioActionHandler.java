@@ -1,7 +1,10 @@
 package com.github.hakasapl.radiossimplevoiceradio.network;
 
+import java.util.function.BiFunction;
+
 import com.github.hakasapl.radiossimplevoiceradio.RadiosSimpleVoiceRadio;
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsCall;
+import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsStation;
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsTune;
 import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
@@ -38,6 +41,22 @@ public class RadioActionHandler {
             case RadioActionPayload.TUNE_OUT -> result = ActionsTune.tuneOut(rsvrPlayer);
             case RadioActionPayload.CALL_IN -> result = ActionsCall.callIn(rsvrPlayer);
             case RadioActionPayload.CALL_OUT -> result = ActionsCall.callOut(rsvrPlayer);
+            // host log panel actions; the callsign field carries the target's
+            // username
+            case RadioActionPayload.CALL_ACCEPT -> result = callOnTarget(rsvrPlayer, payload.callsign(),
+                    ActionsCall::callAccept);
+            case RadioActionPayload.CALL_DENY -> result = callOnTarget(rsvrPlayer, payload.callsign(),
+                    ActionsCall::callDeny);
+            case RadioActionPayload.CALL_END -> result = callOnTarget(rsvrPlayer, payload.callsign(),
+                    ActionsCall::callOut);
+            // the host's stop broadcasting button; the callsign field carries
+            // the hosted station's callsign
+            case RadioActionPayload.STATION_DOWN -> result = ActionsStation.stationDown(rsvrPlayer,
+                    payload.callsign());
+            // the station list's start broadcasting button; no broadcast
+            // message, the station list update already goes out
+            case RadioActionPayload.STATION_UP -> result = ActionsStation.stationUp(rsvrPlayer,
+                    payload.callsign(), false);
             default -> {
                 RadiosSimpleVoiceRadio.LOGGER.warn("Unknown radio GUI action id: {}", payload.action());
                 return;
@@ -45,6 +64,21 @@ public class RadioActionHandler {
         }
 
         RadioNetworking.sendActionResult(player, result);
+    }
+
+    /**
+     * Runs one of the host's call actions on another player resolved by
+     * username
+     */
+    private static ActionResult callOnTarget(RSVRPlayer invokePlayer, String targetName,
+            BiFunction<RSVRPlayer, RSVRPlayer, ActionResult> action) {
+        final var targetPlayer = PlayerList.getPlayerByUsername(targetName);
+        if (targetPlayer == null) {
+            return new ActionResult(
+                    Component.translatable("radios_simple_voice_radio.error.no_voicechat_player"), 1);
+        }
+
+        return action.apply(invokePlayer, targetPlayer);
     }
 
     private static RSVRPlayer resolvePlayer(ServerPlayer player) {

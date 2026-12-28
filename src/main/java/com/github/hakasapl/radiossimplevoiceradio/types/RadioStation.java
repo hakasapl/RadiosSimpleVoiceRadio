@@ -107,7 +107,10 @@ public class RadioStation {
         channel.addTarget(host.getVoicechatConnection());
         staticChannel = channel;
 
-        RadioNetworking.syncHostState(host, getCallsign());
+        RadioNetworking.syncHostState(host, getCallsign(), true);
+
+        // the host's call log starts empty with the new station
+        RadioNetworking.syncCallLog(host);
 
         isUp = true;
 
@@ -130,7 +133,7 @@ public class RadioStation {
 
         // tell everyone who was called in they are no longer hosting
         for (final var caller : this.callers) {
-            RadioNetworking.syncHostState(caller, null);
+            RadioNetworking.syncHostState(caller, null, false);
         }
 
         // tell everyone with a pending call it is gone
@@ -154,7 +157,7 @@ public class RadioStation {
 
         // must notify the host before nulling it out, since the sync
         // method is a no-op for a null player
-        RadioNetworking.syncHostState(host, null);
+        RadioNetworking.syncHostState(host, null, false);
         this.host = null;
 
         isUp = false;
@@ -255,7 +258,9 @@ public class RadioStation {
         // if result is false that's fine, they were already tuned in
         addStaticListener(newCaller);
         if (callers.add(newCaller)) {
-            RadioNetworking.syncHostState(newCaller, getCallsign());
+            // the caller is in the host state (they can see the station screen
+            // actions and the host indicator), but is not the station host
+            RadioNetworking.syncHostState(newCaller, getCallsign(), false);
             return true;
         }
 
@@ -271,7 +276,7 @@ public class RadioStation {
         // after hanging up
         // delStaticListener(oldCaller);
         if (callers.remove(oldCaller)) {
-            RadioNetworking.syncHostState(oldCaller, null);
+            RadioNetworking.syncHostState(oldCaller, null, false);
             return true;
         }
 

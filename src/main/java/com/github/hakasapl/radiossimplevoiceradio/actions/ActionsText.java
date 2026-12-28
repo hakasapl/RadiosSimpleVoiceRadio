@@ -2,6 +2,7 @@ package com.github.hakasapl.radiossimplevoiceradio.actions;
 
 import net.minecraft.network.chat.Component;
 
+import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
@@ -61,11 +62,15 @@ public class ActionsText {
                     station.getCallsign()), 1);
         }
 
-        // Send to host
-        final var host = station.getHost().getPlayer();
-        final var msgCmp = Component.translatable("radios_simple_voice_radio.text.incoming",
-                invokePlayer.getUsername(), message);
-        host.sendSystemMessage(msgCmp);
+        // the host sees the message in their text log panel while it is up;
+        // chat it when the panel is hidden so nothing is lost
+        final var hostPlayer = station.getHost();
+        RadioNetworking.sendTextEntry(hostPlayer, invokePlayer.getUsername(), message);
+        if (!RadioNetworking.hostSuppressesChat(hostPlayer)) {
+            final var msgCmp = Component.translatable("radios_simple_voice_radio.text.incoming",
+                    invokePlayer.getUsername(), message);
+            hostPlayer.getPlayer().sendSystemMessage(msgCmp);
+        }
 
         return new ActionResult(Component.translatable("radios_simple_voice_radio.text.in_success",
                 station.getCallsign()), 0);

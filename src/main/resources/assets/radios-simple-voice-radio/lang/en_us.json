@@ -1,5 +1,5 @@
 {
-    "key.radios-simple-voice-radio.open_station_screen": "Open Radio Station List",
+    "key.radios-simple-voice-radio.open_station_screen": "Open Radio Station List / Host Log",
     "key.category.radios-simple-voice-radio.radio": "Radio's Simple Voice Radio",
     "radios_simple_voice_radio.options.title": "Radio's Simple Voice Radio",
     "radios_simple_voice_radio.options.show_host_icon": "Show Hosting Indicator",
@@ -81,10 +81,22 @@
     "radios_simple_voice_radio.link.tune_in": "Click Here to Tune In",
     "radios_simple_voice_radio.screen.station_list.title": "Radio Stations",
     "radios_simple_voice_radio.screen.station_list.tune_in": "Tune In",
+    "radios_simple_voice_radio.screen.station_list.start_broadcasting": "Start Broadcasting",
     "radios_simple_voice_radio.screen.station_list.tune_out": "Tune Out",
     "radios_simple_voice_radio.screen.station_list.call_in": "Call In",
     "radios_simple_voice_radio.screen.station_list.end_call": "End Call",
     "radios_simple_voice_radio.screen.station_list.cancel_pending_call": "Cancel Pending Call",
     "radios_simple_voice_radio.screen.station_list.on_air": "On Air",
-    "radios_simple_voice_radio.screen.station_list.offline": "Offline"
+    "radios_simple_voice_radio.screen.station_list.offline": "Offline",
+    "radios_simple_voice_radio.screen.host_log.title": "Radio Host Log",
+    "radios_simple_voice_radio.screen.host_log.call_log": "Call Log",
+    "radios_simple_voice_radio.screen.host_log.text_log": "Text Log",
+    "radios_simple_voice_radio.screen.host_log.pending": "Pending",
+    "radios_simple_voice_radio.screen.host_log.live": "Live",
+    "radios_simple_voice_radio.screen.host_log.no_pending": "No pending calls",
+    "radios_simple_voice_radio.screen.host_log.no_live": "No live callers",
+    "radios_simple_voice_radio.screen.host_log.no_text": "No text messages yet",
+    "radios_simple_voice_radio.screen.host_log.accept": "Accept",
+    "radios_simple_voice_radio.screen.host_log.deny": "Deny",
+    "radios_simple_voice_radio.screen.host_log.stop_broadcasting": "Stop Broadcasting"
 }

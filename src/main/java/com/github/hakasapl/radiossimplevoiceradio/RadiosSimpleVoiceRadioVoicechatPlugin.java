@@ -25,6 +25,7 @@ import javax.imageio.ImageIO;
 
 import org.apache.logging.log4j.core.config.plugins.Plugin;
 
+import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
 import com.github.hakasapl.radiossimplevoiceradio.state.PersistentState;
 import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
@@ -183,9 +184,12 @@ public class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlugin {
                 continue;
             }
 
-            s.delCaller(disconPlayer);
-            s.delPendingCaller(disconPlayer);
+            // refresh the host's call log when a caller leaves the station
+            final var wasOnCall = s.delCaller(disconPlayer) || s.delPendingCaller(disconPlayer);
             s.delStaticListener(disconPlayer);
+            if (wasOnCall) {
+                RadioNetworking.syncCallLog(s.getHost());
+            }
         }
 
         // no operations can be using this object after it gets deleted here

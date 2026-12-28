@@ -8,7 +8,6 @@ import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
-import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -69,8 +68,9 @@ public class RadiosSimpleVoiceRadioClientConfig {
             return;
         }
 
-        try (Reader reader = Files.newBufferedReader(FILE)) {
-            final RadiosSimpleVoiceRadioClientConfig loaded = GSON.fromJson(reader,
+        try {
+            final String raw = Files.readString(FILE);
+            final RadiosSimpleVoiceRadioClientConfig loaded = GSON.fromJson(raw,
                     RadiosSimpleVoiceRadioClientConfig.class);
             if (loaded != null) {
                 // assign directly to avoid triggering a save while loading

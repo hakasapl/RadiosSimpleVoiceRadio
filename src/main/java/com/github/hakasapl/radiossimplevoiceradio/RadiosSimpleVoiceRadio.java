@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 import com.github.hakasapl.radiossimplevoiceradio.cfg.RadiosSimpleVoiceRadioConfig;
 import com.github.hakasapl.radiossimplevoiceradio.network.RadioNetworking;
 import com.github.hakasapl.radiossimplevoiceradio.state.DiscChannelManager;
+import com.github.hakasapl.radiossimplevoiceradio.state.HostLogPanelState;
 import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
 
 public class RadiosSimpleVoiceRadio implements ModInitializer {
@@ -41,6 +42,7 @@ public class RadiosSimpleVoiceRadio implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			DiscChannelManager.clearAll();
 			PlayerList.clear();
+			HostLogPanelState.clear();
 			if (SERVER == server) {
 				SERVER = null;
 			}
@@ -65,12 +67,14 @@ public class RadiosSimpleVoiceRadio implements ModInitializer {
 		ServerPlayConnectionEvents.JOIN
 				.register((handler, sender, server) -> RadioNetworking.resyncHostState(handler.player));
 		ServerPlayConnectionEvents.JOIN
-				.register((handler, sender, server) -> RadioNetworking.resyncStationList(handler.player));
-		ServerPlayConnectionEvents.JOIN
 				.register((handler, sender, server) -> RadioNetworking.resyncPendingCall(handler.player));
+		ServerPlayConnectionEvents.JOIN
+				.register((handler, sender, server) -> RadioNetworking.resyncCallLog(handler.player));
 		ServerPlayConnectionEvents.DISCONNECT
 				.register((listener, server) -> RadiosSimpleVoiceRadioVoicechatPlugin
 						.removePlayerFromStations(listener.player.getUUID()));
+		ServerPlayConnectionEvents.DISCONNECT
+				.register((listener, server) -> HostLogPanelState.remove(listener.player.getUUID()));
 
 		LOGGER.info("Radio's Simple Voice Radio mod initialized!");
 	}

@@ -87,17 +87,23 @@ public class ActionsCall {
         // tell the caller a call is now pending so their UI can offer to cancel it
         RadioNetworking.syncPendingCall(invokePlayer, station.getCallsign());
 
-        // send message to host
-        final var msgStringCmp = Component.translatable("radios_simple_voice_radio.call.incoming",
-                invokePlayer.getUsername());
-        final var callAcceptCMD = "/radio call accept " + ChatUtil.escapeCommandArg(invokePlayer.getUsername());
-        final var acceptCmp = ChatUtil.clickableLink(
-                Component.translatable("radios_simple_voice_radio.link.accept"), callAcceptCMD);
-        final var callDenyCMD = "/radio call deny " + ChatUtil.escapeCommandArg(invokePlayer.getUsername());
-        final var denyCmp = ChatUtil.clickableLink(
-                Component.translatable("radios_simple_voice_radio.link.deny"), callDenyCMD);
-        final var msgCmp = msgStringCmp.append(" ").append(acceptCmp).append(" / ").append(denyCmp);
-        ChatUtil.sendMessage(station.getHost(), msgCmp);
+        // refresh the host's call log so the pending caller shows up in it
+        RadioNetworking.syncCallLog(station.getHost());
+
+        // send message to host (the host log panel already shows it while the
+        // panel is up, so only chat it when the panel is hidden)
+        if (!RadioNetworking.hostSuppressesChat(station.getHost())) {
+            final var msgStringCmp = Component.translatable("radios_simple_voice_radio.call.incoming",
+                    invokePlayer.getUsername());
+            final var callAcceptCMD = "/radio call accept " + ChatUtil.escapeCommandArg(invokePlayer.getUsername());
+            final var acceptCmp = ChatUtil.clickableLink(
+                    Component.translatable("radios_simple_voice_radio.link.accept"), callAcceptCMD);
+            final var callDenyCMD = "/radio call deny " + ChatUtil.escapeCommandArg(invokePlayer.getUsername());
+            final var denyCmp = ChatUtil.clickableLink(
+                    Component.translatable("radios_simple_voice_radio.link.deny"), callDenyCMD);
+            final var msgCmp = msgStringCmp.append(" ").append(acceptCmp).append(" / ").append(denyCmp);
+            ChatUtil.sendMessage(station.getHost(), msgCmp);
+        }
 
         return new ActionResult(Component.translatable("radios_simple_voice_radio.call.in_success",
                 station.getCallsign()), 0);
@@ -118,13 +124,18 @@ public class ActionsCall {
                 // the pending call is gone, tell the caller so their UI can update
                 RadioNetworking.syncPendingCall(invokePlayer, null);
 
+                // refresh the host's call log (the pending caller is gone)
+                RadioNetworking.syncCallLog(pendingStation.getHost());
+
                 final var pendingMsgCmp = Component
                         .translatable("radios_simple_voice_radio.call.out_pending_success",
                                 pendingStation.getCallsign())
                         .withStyle(ChatFormatting.DARK_GRAY);
 
                 // only notify the host directly if they are a different player
-                if (!pendingStation.getHost().equals(invokePlayer)) {
+                // and have the host log panel hidden, which does not show it
+                if (!pendingStation.getHost().equals(invokePlayer)
+                        && !RadioNetworking.hostSuppressesChat(pendingStation.getHost())) {
                     ChatUtil.sendMessage(pendingStation.getHost(), pendingMsgCmp);
                 }
 
@@ -134,14 +145,18 @@ public class ActionsCall {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.call.out_not_called"), 1);
         }
 
-        // send message
+        // refresh the host's call log (the caller is gone)
+        RadioNetworking.syncCallLog(callerStation.getHost());
+
         final var msgCmp = Component
                 .translatable("radios_simple_voice_radio.call.out_success", invokePlayer.getUsername(),
                         callerStation.getCallsign())
                 .withStyle(ChatFormatting.DARK_GRAY);
 
-        // only notify the host directly if they are a different player
-        if (!callerStation.getHost().equals(invokePlayer)) {
+        // only notify the host directly if they are a different player and
+        // have the host log panel hidden, which does not show it
+        if (!callerStation.getHost().equals(invokePlayer)
+                && !RadioNetworking.hostSuppressesChat(callerStation.getHost())) {
             ChatUtil.sendMessage(callerStation.getHost(), msgCmp);
         }
 
@@ -187,6 +202,9 @@ public class ActionsCall {
         if (!callerStation.delCaller(callEndPlayer)) {
             return new ActionResult(Component.translatable("radios_simple_voice_radio.call.out_not_called_other"), 1);
         }
+
+        // refresh the host's call log (the caller is gone)
+        RadioNetworking.syncCallLog(callerStation.getHost());
 
         // send message
         final var msgCmp = Component
@@ -256,6 +274,9 @@ public class ActionsCall {
         // live part, clear the pending flag explicitly)
         RadioNetworking.syncPendingCall(callerPlayer, null);
 
+        // refresh the host's call log (pending moved to live)
+        RadioNetworking.syncCallLog(liveStation.getHost());
+
         // Send message
         final var msgCmp = Component
                 .translatable("radios_simple_voice_radio.call.accept_success", callerPlayer.getUsername(),
@@ -299,6 +320,9 @@ public class ActionsCall {
 
         // the denied caller no longer has a pending call
         RadioNetworking.syncPendingCall(callerPlayer, null);
+
+        // refresh the host's call log (the pending caller is gone)
+        RadioNetworking.syncCallLog(liveStation.getHost());
 
         // Send message
         final var msgCmp = Component
