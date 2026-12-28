@@ -9,7 +9,6 @@ import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -38,8 +37,7 @@ public final class RadioActionHandler {
             result = action.apply(player);
         }
 
-        final var color = result.success() ? ChatFormatting.GREEN : ChatFormatting.RED;
-        mcPlayer.sendSystemMessage(result.message().copy().withStyle(color), true);
+        mcPlayer.sendSystemMessage(result.message(), true);
     }
 
     static ActionResult run(RadioActionPayload payload, RSVRPlayer player) {

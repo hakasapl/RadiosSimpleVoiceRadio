@@ -13,7 +13,6 @@ import net.minecraft.network.chat.Component;
 public final class RadioConfigScreen extends OptionsSubScreen {
     private static final String KEY_PREFIX = ChatUtil.KEY_PREFIX + "options.";
     private static final String KEY_MAX_STATIONS = KEY_PREFIX + "max_stations_per_user";
-    private static final String KEY_QUICK_COMMANDS = KEY_PREFIX + "quick_commands";
 
     public RadioConfigScreen(Screen parent) {
         super(parent, Minecraft.getInstance().options, RadioKeybinds.RADIO_CATEGORY.label());
@@ -30,7 +29,7 @@ public final class RadioConfigScreen extends OptionsSubScreen {
                 OptionInstance.createBoolean(KEY_PREFIX + "show_tuned_icon",
                         config.isShowIconWhenTunedIn(),
                         config::setShowIconWhenTunedIn),
-                // server settings
+                // a server setting
                 new OptionInstance<>(KEY_MAX_STATIONS,
                         OptionInstance.cachedConstantTooltip(Component.translatable(KEY_MAX_STATIONS + ".tooltip")),
                         RadioConfigScreen::maxStationsLabel,
@@ -38,11 +37,7 @@ public final class RadioConfigScreen extends OptionsSubScreen {
                                 RadiosSimpleVoiceRadioConfig.UNLIMITED_STATIONS,
                                 RadiosSimpleVoiceRadioConfig.MAX_STATIONS_PER_USER_CAP),
                         serverConfig.getMaxStationsPerUser(),
-                        serverConfig::setMaxStationsPerUser),
-                OptionInstance.createBoolean(KEY_QUICK_COMMANDS,
-                        OptionInstance.cachedConstantTooltip(Component.translatable(KEY_QUICK_COMMANDS + ".tooltip")),
-                        serverConfig.isQuickCommandsEnabled(),
-                        serverConfig::setQuickCommands));
+                        serverConfig::setMaxStationsPerUser));
     }
 
     private static Component maxStationsLabel(Component caption, int value) {

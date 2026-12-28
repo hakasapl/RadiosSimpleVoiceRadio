@@ -6,8 +6,6 @@
     "radios_simple_voice_radio.options.max_stations_per_user": "Max Stations Per Player",
     "radios_simple_voice_radio.options.max_stations_per_user.unlimited": "Unlimited",
     "radios_simple_voice_radio.options.max_stations_per_user.tooltip": "Server setting: the maximum number of radio stations a single player can own. 0 = unlimited, 32 is the highest limit.\nIn singleplayer this changes your local world. On a dedicated server, edit config/radios-simple-voice-radio-server.json; changing it on a client has no effect there.",
-    "radios_simple_voice_radio.options.quick_commands": "Quick Command Aliases",
-    "radios_simple_voice_radio.options.quick_commands.tooltip": "Server setting: enables short aliases for common commands, such as /tunein. Changes apply after /reload or when the world is opened again.",
     "radios_simple_voice_radio.category.radio": "Radio",
     "radios_simple_voice_radio.category.radio.description": "The volume of directly tuned-in radio stations",
     "radios_simple_voice_radio.category.radio_disc": "Radio Discs",

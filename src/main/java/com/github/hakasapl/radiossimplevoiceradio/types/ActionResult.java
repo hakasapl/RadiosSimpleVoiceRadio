@@ -10,16 +10,19 @@ import net.minecraft.network.chat.Component;
  * The outcome of an action, with the message to show to whoever requested it
  */
 public record ActionResult(Component message, boolean success) {
-    public static ActionResult ok(Component message) {
+    public static ActionResult ok(String key, Object... args) {
+        return new ActionResult(ChatUtil.tr(key, args).withStyle(ChatUtil.COLOR_SUCCESS), true);
+    }
+
+    /**
+     * An answer to a question, which has its own colors
+     */
+    public static ActionResult info(Component message) {
         return new ActionResult(message, true);
     }
 
-    public static ActionResult ok(String key, Object... args) {
-        return ok(ChatUtil.tr(key, args));
-    }
-
     public static ActionResult fail(String key, Object... args) {
-        return new ActionResult(ChatUtil.tr(key, args), false);
+        return new ActionResult(ChatUtil.tr(key, args).withStyle(ChatUtil.COLOR_ERROR), false);
     }
 
     public int sendTo(CommandSourceStack source) {

@@ -16,7 +16,6 @@ public final class RadiosSimpleVoiceRadioConfig {
     private static final RadiosSimpleVoiceRadioConfig INSTANCE = load();
 
     private int maxStationsPerUser = 1;
-    private boolean quickCommands = true;
 
     private RadiosSimpleVoiceRadioConfig() {
     }
@@ -45,15 +44,6 @@ public final class RadiosSimpleVoiceRadioConfig {
 
     public void setMaxStationsPerUser(int value) {
         this.maxStationsPerUser = value;
-        ConfigFile.save(FILE_NAME, this);
-    }
-
-    public boolean isQuickCommandsEnabled() {
-        return quickCommands;
-    }
-
-    public void setQuickCommands(boolean value) {
-        this.quickCommands = value;
         ConfigFile.save(FILE_NAME, this);
     }
 }

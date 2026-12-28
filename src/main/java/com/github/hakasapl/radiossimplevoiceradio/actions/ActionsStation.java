@@ -1,7 +1,5 @@
 package com.github.hakasapl.radiossimplevoiceradio.actions;
 
-import static com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil.tr;
-
 import java.util.ArrayList;
 import java.util.UUID;
 
@@ -12,7 +10,6 @@ import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
 import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 import com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 public final class ActionsStation {
@@ -34,13 +31,12 @@ public final class ActionsStation {
             lines.add(Component.empty()
                     .append(station.isUp()
                             ? ChatUtil.commandLink(callsign, "/radio tune start", station.getCallsign())
-                            : callsign)
-                    .append(" ")
-                    .append(Component.literal("( " + station.getOwner() + " )").withStyle(ChatFormatting.WHITE)));
+                            : callsign.withStyle(ChatUtil.COLOR_INACTIVE))
+                    .append(" ( " + station.getOwner() + " )"));
         }
 
         return ChatUtil.list(
-                tr(onlyUp ? "station.list_header_up" : "station.list_header").withStyle(ChatFormatting.GREEN),
+                onlyUp ? "station.list_header_up" : "station.list_header",
                 lines,
                 onlyUp ? "station.list_empty_up" : "station.list_empty");
     }

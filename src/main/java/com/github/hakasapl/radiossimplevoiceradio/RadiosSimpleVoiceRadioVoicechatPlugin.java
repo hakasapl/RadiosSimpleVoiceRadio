@@ -111,7 +111,8 @@ public final class RadiosSimpleVoiceRadioVoicechatPlugin implements VoicechatPlu
         executeOnServerThread(server -> {
             final var player = server.getPlayerList().getPlayer(uuid);
             if (player != null) {
-                player.sendSystemMessage(ChatUtil.tr("error.group_while_live"));
+                player.sendSystemMessage(
+                        ChatUtil.tr("error.group_while_live").withStyle(ChatUtil.COLOR_ERROR));
             }
         });
     }

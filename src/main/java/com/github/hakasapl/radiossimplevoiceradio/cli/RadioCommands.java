@@ -12,7 +12,6 @@ import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsDisc;
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsStation;
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsText;
 import com.github.hakasapl.radiossimplevoiceradio.actions.ActionsTune;
-import com.github.hakasapl.radiossimplevoiceradio.cfg.RadiosSimpleVoiceRadioConfig;
 import com.github.hakasapl.radiossimplevoiceradio.state.PlayerList;
 import com.github.hakasapl.radiossimplevoiceradio.types.ActionResult;
 import com.github.hakasapl.radiossimplevoiceradio.types.RSVRPlayer;
@@ -39,22 +38,6 @@ public final class RadioCommands {
         ActionResult run(RSVRPlayer player, CommandContext<CommandSourceStack> context) throws CommandSyntaxException;
     }
 
-    // the commands that also have a quick alias
-    private static final Command<CommandSourceStack> LIST_UP = context -> ActionsStation.stationList(true)
-            .sendTo(context.getSource());
-    private static final Command<CommandSourceStack> TUNE_IN = asPlayer(
-            (player, context) -> ActionsTune.tuneIn(player, getCallsign(context)));
-    private static final Command<CommandSourceStack> TUNE_OUT = asPlayer(
-            (player, context) -> ActionsTune.tuneOut(player));
-    private static final Command<CommandSourceStack> CALL_IN = asPlayer(
-            (player, context) -> ActionsCall.callIn(player, getCallsign(context)));
-    private static final Command<CommandSourceStack> CALL_OUT = asPlayer(
-            (player, context) -> ActionsCall.callOut(player));
-    private static final Command<CommandSourceStack> TEXT = asPlayer(
-            (player, context) -> ActionsText.textIn(player, getMessage(context)));
-    private static final Command<CommandSourceStack> TEXT_STATION = asPlayer(
-            (player, context) -> ActionsText.textIn(player, getMessage(context), getCallsign(context)));
-
     private RadioCommands() {
     }
 
@@ -63,7 +46,9 @@ public final class RadioCommands {
                 .then(literal("station")
                         .then(literal("list")
                                 .executes(context -> ActionsStation.stationList(false).sendTo(context.getSource()))
-                                .then(literal("up").executes(LIST_UP)))
+                                .then(literal("up")
+                                        .executes(context -> ActionsStation.stationList(true)
+                                                .sendTo(context.getSource()))))
                         .then(literal("add").then(argument("callsign", StringArgument.string())
                                 .executes(asPlayer((player, context) -> ActionsStation.stationAdd(player,
                                         getCallsign(context))))))
@@ -77,14 +62,19 @@ public final class RadioCommands {
                                 .executes(asPlayer((player, context) -> ActionsStation.stationDown(player,
                                         getCallsign(context)))))))
                 .then(literal("tune")
-                        .then(literal("start").then(callsign(CallSignSuggestion.UP).executes(TUNE_IN)))
-                        .then(literal("end").executes(TUNE_OUT)))
+                        .then(literal("start").then(callsign(CallSignSuggestion.UP)
+                                .executes(asPlayer((player, context) -> ActionsTune.tuneIn(player,
+                                        getCallsign(context))))))
+                        .then(literal("end")
+                                .executes(asPlayer((player, context) -> ActionsTune.tuneOut(player)))))
                 .then(literal("call")
                         .then(literal("start")
                                 .executes(asPlayer((player, context) -> ActionsCall.callIn(player)))
-                                .then(callsign(CallSignSuggestion.UP).executes(CALL_IN)))
+                                .then(callsign(CallSignSuggestion.UP)
+                                        .executes(asPlayer((player, context) -> ActionsCall.callIn(player,
+                                                getCallsign(context))))))
                         .then(literal("end")
-                                .executes(CALL_OUT)
+                                .executes(asPlayer((player, context) -> ActionsCall.callOut(player)))
                                 .then(caller(RadioStation::getCallers).executes(onTarget(ActionsCall::callOut))))
                         .then(literal("accept").then(caller(RadioStation::getPendingCallers)
                                 .executes(onTarget(ActionsCall::callAccept))))
@@ -94,9 +84,12 @@ public final class RadioCommands {
                                 .executes(asPlayer((player, context) -> ActionsCall.callList(player))))
                         .then(literal("pending")
                                 .executes(asPlayer((player, context) -> ActionsCall.callPendingList(player)))))
-                .then(literal("text").then(message().executes(TEXT)))
+                .then(literal("text").then(message()
+                        .executes(asPlayer((player, context) -> ActionsText.textIn(player, getMessage(context))))))
                 .then(literal("textstation").then(callsign(CallSignSuggestion.UP)
-                        .then(message().executes(TEXT_STATION))))
+                        .then(message()
+                                .executes(asPlayer((player, context) -> ActionsText.textIn(player,
+                                        getMessage(context), getCallsign(context)))))))
                 .then(literal("disc")
                         .then(literal("set").then(callsign(CallSignSuggestion.ALL)
                                 .executes(asPlayer((player, context) -> ActionsDisc.burnDisc(player,
@@ -107,18 +100,6 @@ public final class RadioCommands {
                                 IntegerArgument.integer(RadioDisc.MIN_RANGE, RadioDisc.MAX_RANGE))
                                 .executes(asPlayer((player, context) -> ActionsDisc.rangeDisc(player,
                                         IntegerArgument.getInteger(context, "range"))))))));
-
-        // short aliases, which the server config can turn off
-        if (RadiosSimpleVoiceRadioConfig.get().isQuickCommandsEnabled()) {
-            dispatcher.register(literal("radiolist").executes(LIST_UP));
-            dispatcher.register(literal("tunein").then(callsign(CallSignSuggestion.UP).executes(TUNE_IN)));
-            dispatcher.register(literal("tuneout").executes(TUNE_OUT));
-            dispatcher.register(literal("callin").then(callsign(CallSignSuggestion.UP).executes(CALL_IN)));
-            dispatcher.register(literal("callout").executes(CALL_OUT));
-            dispatcher.register(literal("textin").then(message().executes(TEXT)));
-            dispatcher.register(literal("textstation").then(callsign(CallSignSuggestion.UP)
-                    .then(message().executes(TEXT_STATION))));
-        }
     }
 
     /**

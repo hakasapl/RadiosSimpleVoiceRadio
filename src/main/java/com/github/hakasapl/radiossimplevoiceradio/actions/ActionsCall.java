@@ -13,7 +13,6 @@ import com.github.hakasapl.radiossimplevoiceradio.types.RadioStation;
 import com.github.hakasapl.radiossimplevoiceradio.util.ChatUtil;
 import com.mojang.brigadier.arguments.StringArgumentType;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -56,7 +55,7 @@ public final class ActionsCall {
             return ActionResult.fail("station.off_air", station.getCallsign());
         }
 
-        station.notifyHost(tr("call.incoming", player.getUsername())
+        station.notifyHost(ChatUtil.incoming("call.incoming", player.getUsername())
                 .append(" ").append(answerLinks(player)));
 
         return ActionResult.ok("call.in_success", station.getCallsign());
@@ -66,8 +65,8 @@ public final class ActionsCall {
      * End the player's own call, or cancel it while it is still pending
      */
     public static ActionResult callOut(RSVRPlayer player) {
-        final var message = hangUp(player);
-        return message == null ? ActionResult.fail("call.out_not_called") : ActionResult.ok(message);
+        final var result = hangUp(player);
+        return result == null ? ActionResult.fail("call.out_not_called") : result;
     }
 
     /**
@@ -99,9 +98,8 @@ public final class ActionsCall {
             return ActionResult.fail("call.out_not_called_other");
         }
 
-        final var message = callEndedMessage(caller, station);
-        caller.sendMessage(message);
-        return ActionResult.ok(message);
+        caller.sendMessage(callEndedMessage(caller, station));
+        return callEnded(caller, station);
     }
 
     /**
@@ -126,10 +124,10 @@ public final class ActionsCall {
             return ActionResult.fail("call.accept_error", caller.getUsername());
         }
 
-        final var message = tr("call.accept_success", caller.getUsername(), station.getCallsign())
-                .withStyle(ChatFormatting.DARK_GREEN);
-        caller.sendMessage(message);
-        return ActionResult.ok(message);
+        // it is what both of them asked for
+        final var result = ActionResult.ok("call.accept_success", caller.getUsername(), station.getCallsign());
+        caller.sendMessage(result.message());
+        return result;
     }
 
     /**
@@ -144,10 +142,9 @@ public final class ActionsCall {
 
         station.removePendingCaller(caller);
 
-        final var message = tr("call.denied", caller.getUsername(), station.getCallsign())
-                .withStyle(ChatFormatting.DARK_RED);
-        caller.sendMessage(message);
-        return ActionResult.ok(message);
+        caller.sendMessage(tr("call.denied", caller.getUsername(), station.getCallsign())
+                .withStyle(ChatUtil.COLOR_ERROR));
+        return ActionResult.ok("call.denied", caller.getUsername(), station.getCallsign());
     }
 
     public static ActionResult callPendingList(RSVRPlayer host) {
@@ -160,7 +157,7 @@ public final class ActionsCall {
         for (final var caller : station.getPendingCallers()) {
             lines.add(Component.literal(caller.getUsername() + " ").append(answerLinks(caller)));
         }
-        return ChatUtil.list(tr("call.pending_header").withStyle(ChatFormatting.YELLOW), lines, "call.pending_empty");
+        return ChatUtil.list("call.pending_header", lines, "call.pending_empty");
     }
 
     public static ActionResult callList(RSVRPlayer host) {
@@ -174,37 +171,45 @@ public final class ActionsCall {
             lines.add(Component.literal(caller.getUsername() + " ")
                     .append(ChatUtil.commandLink(tr("call.end"), "/radio call end", caller.getUsername())));
         }
-        return ChatUtil.list(tr("call.list_header").withStyle(ChatFormatting.YELLOW), lines, "call.list_empty");
+        return ChatUtil.list("call.list_header", lines, "call.list_empty");
     }
 
     /**
      * Ends a player's live or pending call and tells the host
      *
-     * @return the message for the player, or null if they had no call
+     * @return the result for the player, or null if they had no call
      */
     @Nullable
-    static Component hangUp(RSVRPlayer player) {
+    static ActionResult hangUp(RSVRPlayer player) {
         final var liveStation = player.getLiveStation();
         if (liveStation != null && liveStation.removeCaller(player)) {
-            final var message = callEndedMessage(player, liveStation);
-            liveStation.notifyHost(message);
-            return message;
+            liveStation.notifyHost(callEndedMessage(player, liveStation));
+            return callEnded(player, liveStation);
         }
 
         final var pendingStation = player.getPendingStation();
         if (pendingStation != null && pendingStation.removePendingCaller(player)) {
             pendingStation.notifyHost(
                     tr("call.out_pending_host", player.getUsername(), pendingStation.getCallsign())
-                            .withStyle(ChatFormatting.DARK_GRAY));
-            return tr("call.out_pending_success", pendingStation.getCallsign()).withStyle(ChatFormatting.DARK_GRAY);
+                            .withStyle(ChatUtil.COLOR_INACTIVE));
+            return ActionResult.ok("call.out_pending_success", pendingStation.getCallsign());
         }
 
         return null;
     }
 
+    /**
+     * For the one who ended the call
+     */
+    private static ActionResult callEnded(RSVRPlayer caller, RadioStation station) {
+        return ActionResult.ok("call.ended", caller.getUsername(), station.getCallsign());
+    }
+
+    /**
+     * For the one on the other end
+     */
     private static Component callEndedMessage(RSVRPlayer caller, RadioStation station) {
-        return tr("call.ended", caller.getUsername(), station.getCallsign())
-                .withStyle(ChatFormatting.DARK_GRAY);
+        return tr("call.ended", caller.getUsername(), station.getCallsign()).withStyle(ChatUtil.COLOR_INACTIVE);
     }
 
     /**
