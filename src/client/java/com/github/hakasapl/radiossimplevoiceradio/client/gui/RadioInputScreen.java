@@ -18,6 +18,8 @@ import net.minecraft.network.chat.Component;
 public final class RadioInputScreen extends RadioScreen {
     private static final int ROW_HEIGHT = 20;
     private static final int GAP = 4;
+    // of the text in a vanilla text box
+    private static final int TEXT_INSET = 4;
     private static final int PANEL_HEIGHT = HEADER_HEIGHT + 2 * ROW_HEIGHT + GAP + LIST_INSET;
 
     private final Screen parent;
@@ -57,7 +59,10 @@ public final class RadioInputScreen extends RadioScreen {
         final int top = this.panelY + HEADER_HEIGHT;
         final int innerWidth = PANEL_WIDTH - 2 * LIST_INSET;
 
-        this.input = new EditBox(this.font, left, top, innerWidth, ROW_HEIGHT, this.hint);
+        // without the vanilla border, the background draws an inset instead
+        this.input = new EditBox(this.font, left + TEXT_INSET, top + (ROW_HEIGHT - this.font.lineHeight + 1) / 2,
+                innerWidth - 2 * TEXT_INSET, this.font.lineHeight, this.hint);
+        this.input.setBordered(false);
         this.input.setMaxLength(this.maxLength);
         this.input.setValue(this.value);
         this.input.setResponder(this::onChanged);
@@ -84,6 +89,9 @@ public final class RadioInputScreen extends RadioScreen {
     public void extractBackground(GuiGraphicsExtractor gui) {
         super.extractBackground(gui);
         this.drawPanel(gui, this.panelX, this.panelY, PANEL_WIDTH, PANEL_HEIGHT, this.title);
+        // its edge is part of the row
+        this.drawInset(gui, this.panelX + LIST_INSET + 1, this.panelY + HEADER_HEIGHT + 1,
+                PANEL_WIDTH - 2 * LIST_INSET - 2, ROW_HEIGHT - 2);
     }
 
     @Override

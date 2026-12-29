@@ -28,10 +28,10 @@ public abstract class RadioScreen extends Screen {
     protected static final int COLOR_GRAY = 0xA0A0A0;
 
     private static final int COLOR_TITLE = 0xFF404040;
-    private static final int COLOR_LIST = 0xFF373737;
-    private static final int COLOR_LIST_SHADOW = 0xFF000000;
-    private static final int COLOR_LIST_HIGHLIGHT = 0xFFFFFFFF;
     private static final Identifier PANEL_SPRITE = Identifier.withDefaultNamespace("recipe_book/overlay_recipe");
+    // a whole panel, of which only the inset is drawn
+    private static final Identifier INSET_SPRITE = Identifier.withDefaultNamespace("social_interactions/background");
+    private static final int INSET_SPRITE_BORDER = 8;
 
     protected RadioScreen(Component title) {
         super(title);
@@ -71,16 +71,18 @@ public abstract class RadioScreen extends Screen {
     protected void drawListPanel(GuiGraphicsExtractor gui, int x, int y, int width, int height, int listHeight,
             Component title) {
         this.drawPanel(gui, x, y, width, height, title);
+        this.drawInset(gui, x + LIST_INSET, y + HEADER_HEIGHT, width - 2 * LIST_INSET, listHeight);
+    }
 
-        // sunken like an inventory slot: dark top and left edge, light bottom and
-        // right edge
-        final int left = x + LIST_INSET;
-        final int top = y + HEADER_HEIGHT;
-        final int right = x + width - LIST_INSET;
-        final int bottom = top + listHeight;
-        gui.fill(left - 1, top - 1, right + 1, bottom + 1, COLOR_LIST_HIGHLIGHT);
-        gui.fill(left - 1, top - 1, right, bottom, COLOR_LIST_SHADOW);
-        gui.fill(left, top, right, bottom, COLOR_LIST);
+    /**
+     * Draws a sunken area, with an edge around it that is one pixel wide
+     */
+    protected void drawInset(GuiGraphicsExtractor gui, int x, int y, int width, int height) {
+        // some resource packs start the edge one pixel higher
+        gui.enableScissor(x - 1, y - 2, x + width + 1, y + height + 1);
+        gui.blitSprite(GuiPipeline.TEXTURED, INSET_SPRITE, x - INSET_SPRITE_BORDER, y - INSET_SPRITE_BORDER,
+                width + 2 * INSET_SPRITE_BORDER, height + 2 * INSET_SPRITE_BORDER);
+        gui.disableScissor();
     }
 
     protected void drawPanel(GuiGraphicsExtractor gui, int x, int y, int width, int height, Component title) {
